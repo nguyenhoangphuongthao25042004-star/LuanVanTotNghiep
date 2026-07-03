@@ -1,0 +1,37 @@
+
+* { 
+  margin: 0; 
+  padding: 0; 
+}
+
+/* Keep application overlays below Agentation dev toolbar/selection layers. */
+:root {
+  --app-overlay-z-index: 99900;
+  --app-floating-z-index: 99910;
+}
+
+.ant-modal-root,
+.ant-modal-mask,
+.ant-modal-wrap,
+.ant-drawer-root,
+.ant-drawer,
+.ant-drawer-mask,
+.ant-drawer-content-wrapper,
+.MuiModal-root,
+.MuiDialog-root,
+.MuiDrawer-root,
+.MuiPopover-root {
+  z-index: var(--app-overlay-z-index) !important;
+}
+
+.ant-picker-dropdown,
+.ant-select-dropdown,
+.ant-dropdown,
+.ant-tooltip,
+.ant-popover,
+.ant-thongbao,
+.ant-message,
+.MuiPopper-root,
+.MuiTooltip-popper {
+  z-index: var(--app-floating-z-index) !important;
+}

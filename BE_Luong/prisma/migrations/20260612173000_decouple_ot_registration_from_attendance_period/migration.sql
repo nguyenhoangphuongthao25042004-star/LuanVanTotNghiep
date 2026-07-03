@@ -1,0 +1,2 @@
+ALTER TABLE "don_ot"
+ALTER COLUMN "id_ky_cong" DROP NOT NULL;
