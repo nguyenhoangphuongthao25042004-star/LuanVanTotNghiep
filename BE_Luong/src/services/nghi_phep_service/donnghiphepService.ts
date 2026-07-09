@@ -13,12 +13,8 @@ import {
   resolveMaternityLeaveBody,
 } from "./donnghiphepService.guards";
 import {
-  resolveDuongSucOmBody,
-  resolveDuongSucThaiSanBody,
-  resolveLoaiNghiMatch,
   resolveOmDauBody,
   resolvePhepNamBody,
-  resolveViecRiengBody,
 } from "./donnghiphepService.resolvers";
 import {
   approveDonNghiPhep,
@@ -28,20 +24,25 @@ import {
 } from "./donnghiphepService.lifecycle";
 import { getLeaveOptionsForEmployee } from "./donnghiphepService.options";
 import {
-  resolveAnnualLeaveBase,
-  resolveSickLeaveBase,
+  assertManagementScope,
+  scopeListFiltersForUser,
+} from "./donnghiphepService.permissions";
+import {
+  getHanMucForHr,
+  adjustHanMuc,
+  getLichSuDieuChinhHanMuc,
+} from "./donnghiphepService.balance";
+import {
   isLoaiNghiPhepNam,
-  isLoaiNghiViecRieng,
   isLoaiNghiOmDau,
-  isLoaiNghiDuongSucOm,
-  isLoaiNghiDuongSucTs,
   matchDieuKien,
   type MucHuong,
 } from "../../utils/quydinhnghiphep";
 import { chamcongPeriodGuard } from "../chamcongPeriodGuard";
 
-const getAllDonNghiPhep = async (filters: any = {}) => {
-  const data = await donnghiphepRepository.getDataDonNghiPhep(filters);
+const getAllDonNghiPhep = async (filters: any = {}, user: any = {}) => {
+  const scoped = await scopeListFiltersForUser(filters, user);
+  const data = await donnghiphepRepository.getDataDonNghiPhep(scoped);
   return data.map(donnghiphepMapper.toResponse);
 };
 
@@ -54,9 +55,10 @@ const getMyDonNghiPhep = async (user: any = {}, filters: any = {}) => {
   return data.map(donnghiphepMapper.toResponse);
 };
 
-const getDonNghiPhepDetail = async (id: string) => {
+const getDonNghiPhepDetail = async (id: string, user: any = {}) => {
   const data = await donnghiphepRepository.getDetailDonNghiPhep(id);
   if (!data) throw new Error("NOT_FOUND");
+  await assertManagementScope(data, user);
   return donnghiphepMapper.toDetailResponse(data);
 };
 
@@ -73,11 +75,8 @@ const getMyDonNghiPhepDetail = async (id: string, user: any = {}) => {
  *   2. DON_NGHI_BI_TRUNG (cùng loại, overlap)
  *   3. Maternity (Điều 51/52)
  *   4. Phép năm 12/14/16 (tier)
- *   5. Việc riêng (3/3/3/1/1)
- *   6. Ốm đau (30/40/60 + nặng nhọc) + Chăm con ốm (20/15)
- *   7. Dưỡng sức sau ốm (10/7/5)
- *   8. Dưỡng sức sau thai sản (10/7/5)
- *   default: NP_KL, NP_TANG, NP_HOC
+ *   5. Ốm đau (30/40/60 + nặng nhọc) + Chăm con ốm (20/15)
+ *   default: NP_KL (Nghỉ không lương)
  */
 const prepareLeaveRequest = async (body: any) => {
   const employee = await nhanVienRepository.findById(body.cccd_nv);
@@ -128,6 +127,14 @@ const prepareLeaveRequest = async (body: any) => {
   // Guard chung: NV nghỉ việc + overlap
   await checkLeaveRequestGuards({ employee, body, loaiNghi });
 
+  // Nghi nua ngay khong ap dung cho thai san/kham thai/duong suc (thoi gian co dinh, nhieu ngay)
+  if (["SANG", "CHIEU"].includes(String(body.buoi_nghi || "").toUpperCase())) {
+    const doiTuongCode = String(doiTuongNghi?.id_doi_tuong_nghi || "").toUpperCase();
+    if (isMaternityLeave(loaiNghi) || ["DT_DS_OM", "DT_DS_TS"].includes(doiTuongCode)) {
+      throw new Error("NGHI_NUA_NGAY_KHONG_AP_DUNG");
+    }
+  }
+
   // === Route 1: Maternity (Điều 51/52 BHXH 2024) ===
   if (isMaternityLeave(loaiNghi) && doiTuongNghi) {
     const maternity = await resolveMaternityLeaveBody({
@@ -140,40 +147,23 @@ const prepareLeaveRequest = async (body: any) => {
     if (maternity) return maternity;
   }
 
-  const loaiRoute = resolveLoaiNghiMatch(loaiNghi.ma_loai);
-
   // === Route 2: Phép năm (12/14/16) ===
   if (isLoaiNghiPhepNam(loaiNghi.ma_loai)) {
     return await resolvePhepNamBody({ body, loaiNghi, policy, employee, tuNgay, nam });
   }
 
-  // === Route 3: Việc riêng (Điều 113 BLLĐ 2019) ===
-  if (isLoaiNghiViecRieng(loaiNghi.ma_loai) && doiTuongNghi) {
-    return resolveViecRiengBody({ body, policy, doiTuongNghi });
-  }
-
-  // === Route 4: Ốm đau / Chăm con ốm (BHXH Điều 38, 39, 40) ===
+  // === Route 3: Ốm đau / Chăm con ốm (BHXH Điều 38, 39, 40) ===
   if (isLoaiNghiOmDau(loaiNghi.ma_loai)) {
     return await resolveOmDauBody({ body, policy, doiTuongNghi, employee, tuNgay });
   }
 
-  // === Route 5: Dưỡng sức sau ốm (BHXH Điều 41) ===
-  if (isLoaiNghiDuongSucOm(loaiNghi.ma_loai) && doiTuongNghi) {
-    return await resolveDuongSucOmBody({ body, policy, employee, nam, tuNgay });
-  }
-
-  // === Route 6: Dưỡng sức sau thai sản (BHXH Điều 41) ===
-  if (isLoaiNghiDuongSucTs(loaiNghi.ma_loai) && doiTuongNghi) {
-    return await resolveDuongSucThaiSanBody({ body, policy, employee, tuNgay });
-  }
-
-  // === Default: NP_KL, NP_TANG, NP_HOC — fallback logic cũ ===
+  // === Default: NP_KL (Nghỉ không lương) ===
   let denNgay = body.den_ngay ? parseDateInput(body.den_ngay) : null;
   if (!denNgay && policy) {
     denNgay = dayjs(tuNgay).add(Number(policy.so_ngay) - 1, "day").toDate();
   }
   if (!denNgay) throw new Error("DEN_NGAY_REQUIRED");
-  const soNgayYeuCau = countLeaveDays(tuNgay, denNgay);
+  const soNgayYeuCau = countLeaveDays(tuNgay, denNgay, body.buoi_nghi);
   if (soNgayYeuCau <= 0) throw new Error("INVALID_DATE_RANGE");
 
   if (doiTuongNghi) {
@@ -183,6 +173,23 @@ const prepareLeaveRequest = async (body: any) => {
       den_ngay: denNgay,
       so_ngay_yeu_cau: soNgayYeuCau,
       id_chinh_sach: policy.id_chinh_sach,
+      id_han_muc: null,
+      tuoi_thai: null,
+      lan_kham_thai: null,
+      so_ngay_lam_viec: null,
+      la_sinh_con: false,
+      muc_huong_luong: null as unknown as MucHuong,
+      nhom_dieu_kien: null as unknown as string,
+    };
+  }
+
+  // Nghi khong luong (huong_luong=false) khong co han muc ca nhan theo nam —
+  // HR duyet tung don la co che kiem soat duy nhat, khong yeu cau quota.
+  if (loaiNghi.huong_luong === false) {
+    return {
+      den_ngay: denNgay,
+      so_ngay_yeu_cau: soNgayYeuCau,
+      id_chinh_sach: policy?.id_chinh_sach || null,
       id_han_muc: null,
       tuoi_thai: null,
       lan_kham_thai: null,
@@ -215,12 +222,18 @@ const prepareLeaveRequest = async (body: any) => {
   };
 };
 
-const createDonNghiPhep = async (body: any) => {
+const createDonNghiPhep = async (rawBody: any) => {
+  const body = {
+    ...rawBody,
+    id_don_nghi:
+      rawBody.id_don_nghi ||
+      `DN${String((await donnghiphepRepository.countDonNghiPhep()) + 1).padStart(8, "0")}`.slice(0, 10),
+  };
   donnghiphepValidation.validateCreateDonNghiPhep(body);
   const exists = await donnghiphepRepository.getDetailDonNghiPhep(body.id_don_nghi);
   if (exists) throw new Error("DUPLICATE_ID");
   const computed = await prepareLeaveRequest(body);
-  await chamcongPeriodGuard.assertDateRangeNotClosed(body.tu_ngay, computed.den_ngay);
+  await chamcongPeriodGuard.assertDateRangeNotClosed(parseDateInput(body.tu_ngay), computed.den_ngay);
   const data = donnghiphepMapper.toCreate(body, computed);
   const result = await donnghiphepRepository.createDonNghiPhep(data);
   return donnghiphepMapper.toResponse(result);
@@ -241,14 +254,29 @@ const createLeaveOnBehalf = async (body: any, user: any = {}) => {
   if (!user.cccd) throw new Error("UNAUTHENTICATED");
   if (!body.cccd_nv) throw new Error("NHAN_VIEN_NOT_FOUND");
   if (!String(body.ly_do_tao_thay || "").trim()) throw new Error("LY_DO_TAO_THAY_REQUIRED");
-  const id = body.id_don_nghi || `DN${String((await donnghiphepRepository.countDonNghiPhep()) + 1).padStart(8, "0")}`.slice(0, 10);
   return createDonNghiPhep({
     ...body,
-    id_don_nghi: id,
     cccd_nguoi_tao: user.cccd,
     tao_thay: true,
     ly_do_tao_thay: String(body.ly_do_tao_thay).trim(),
   });
+};
+
+/**
+ * Ho tro "tao truoc, bo sung sau": nhan vien tao don khong kem chung tu, sau do bo sung
+ * duong dan tep dinh kem (giay ra vien, giay khai sinh...) truoc khi don duoc duyet buoc cuoi.
+ */
+const updateMyDonNghiPhepAttachment = async (id: string, body: any, user: any = {}) => {
+  if (!user.cccd) throw new Error("UNAUTHENTICATED");
+  const don = await donnghiphepRepository.getDetailDonNghiPhep(id);
+  if (!don || don.cccd_nv !== user.cccd) throw new Error("NOT_FOUND");
+  if (!["CHO_DUYET", "CHO_HR_DUYET"].includes(don.trang_thai)) {
+    throw new Error("DON_KHONG_CHO_DUYET");
+  }
+  if (!String(body.tep_dinh_kem || "").trim()) throw new Error("TEP_DINH_KEM_REQUIRED");
+  if (String(body.tep_dinh_kem).length > 500) throw new Error("TEP_DINH_KEM_QUA_DAI");
+  const result = await donnghiphepRepository.updateAttachment(id, String(body.tep_dinh_kem).trim());
+  return donnghiphepMapper.toDetailResponse(result);
 };
 
 export const donnghiphepService = {
@@ -260,8 +288,12 @@ export const donnghiphepService = {
   createDonNghiPhep,
   createMyDonNghiPhep,
   createLeaveOnBehalf,
+  updateMyDonNghiPhepAttachment,
   approveDonNghiPhep,
   rejectDonNghiPhep,
   cancelDonNghiPhep,
   cancelMyDonNghiPhep,
+  getHanMucForHr,
+  adjustHanMuc,
+  getLichSuDieuChinhHanMuc,
 };

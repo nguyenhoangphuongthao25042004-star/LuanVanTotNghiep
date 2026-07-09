@@ -1,66 +1,53 @@
-import {
-  Button,
-  Card,
-  Col,
-  Empty,
-  Form,
-  Input,
-  Modal,
-  Row,
-  Select,
-  Space,
-  Statistic,
-  Table,
-  Tag,
-  Typography,
-  message,
-} from "antd";
+import { Button, Card, Col, Input, Row, Select, Space, Steps, Table, Typography, message } from "antd";
 import {
   CheckCircleOutlined,
   CloseCircleOutlined,
   FieldTimeOutlined,
+  HourglassOutlined,
   ReloadOutlined,
 } from "@ant-design/icons";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../context/xacthuccontext";
 import { useTheme } from "../../context/giaodiencontext";
 import { LeaveAPI } from "../../services/api.nghiphep";
+import { LeaveStatusBadge } from "../../components/leave/statusMaps";
+import { getLeaveErrorMessage } from "../../utils/leaveErrorMap";
+import PageHeader from "../../components/common/PageHeader";
+import StatTile from "../../components/common/StatTile";
+import EmptyState from "../../components/common/EmptyState";
+import FormModalLayout from "../../components/common/bocucmodalbieumau";
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
-const statusMap: Record<string, { text: string; color: string }> = {
-  CHO_DUYET: { text: "Chờ duyệt", color: "gold" },
-  DA_DUYET: { text: "Đã duyệt", color: "green" },
-  TU_CHOI: { text: "Từ chối", color: "red" },
-  HUY: { text: "Đã hủy", color: "default" },
+const formatDate = (value?: string) => {
+  if (!value) return "--";
+  if (value.includes("/")) return value;
+  return new Date(value).toLocaleDateString("vi-VN");
 };
 
-const formatDate = (value?: string) =>
-  value ? new Date(value).toLocaleDateString("vi-VN") : "--";
+const stageIndexOf = (trangThai: string) => (trangThai === "CHO_DUYET" ? 0 : trangThai === "CHO_HR_DUYET" ? 1 : 2);
 
 export default function ManagerLeaveApprovalPage() {
   const { user } = useAuth();
   const { isDark } = useTheme();
-  const [form] = Form.useForm();
   const [items, setItems] = useState<any[]>([]);
   const [status, setStatus] = useState<string>("CHO_DUYET");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [selected, setSelected] = useState<any>(null);
-  const [action, setAction] = useState<"approve" | "reject">("approve");
+  const [decision, setDecision] = useState<{ record: any; action: "approve" | "reject" } | null>(null);
+  const [note, setNote] = useState("");
   const [messageApi, contextHolder] = message.useMessage();
 
   const colors = {
     page: isDark ? "#0f172a" : "#f5f7fb",
     card: isDark ? "#1e293b" : "#ffffff",
     border: isDark ? "#334155" : "#e5e7eb",
-    text: isDark ? "#f8fafc" : "#0f172a",
-    sub: isDark ? "#94a3b8" : "#64748b",
   };
 
   const stats = useMemo(
     () => ({
       pending: items.filter((item) => item.trang_thai === "CHO_DUYET").length,
+      waitingHr: items.filter((item) => item.trang_thai === "CHO_HR_DUYET").length,
       approved: items.filter((item) => item.trang_thai === "DA_DUYET").length,
       rejected: items.filter((item) => item.trang_thai === "TU_CHOI").length,
     }),
@@ -70,16 +57,10 @@ export default function ManagerLeaveApprovalPage() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const res = await LeaveAPI.listLeaveRequests(
-        status ? { trang_thai: status as any } : undefined,
-      );
+      const res = await LeaveAPI.listLeaveRequests(status ? { trang_thai: status as any } : undefined);
       setItems(res.data?.data || []);
-    } catch (error: any) {
-      messageApi.error(
-        error.response?.data?.message ||
-          error.response?.data?.error ||
-          "Không tải được danh sách đơn nghỉ phép. BE hiện cần mở quyền GET /don-nghi-phep cho trưởng phòng.",
-      );
+    } catch (error) {
+      messageApi.error(getLeaveErrorMessage(error, "Không tải được danh sách đơn nghỉ phép"));
     } finally {
       setLoading(false);
     }
@@ -87,34 +68,30 @@ export default function ManagerLeaveApprovalPage() {
 
   useEffect(() => {
     void fetchData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status]);
 
-  const openDecision = (record: any, nextAction: "approve" | "reject") => {
-    setSelected(record);
-    setAction(nextAction);
-    form.resetFields();
-    form.setFieldsValue({ nguoi_duyet: user?.cccd });
+  const openDecision = (record: any, action: "approve" | "reject") => {
+    setNote("");
+    setDecision({ record, action });
   };
 
-  const submitDecision = async (values: any) => {
-    if (!selected) return;
+  const submitDecision = async () => {
+    if (!decision) return;
     setSaving(true);
     try {
-      const payload = {
-        nguoi_duyet: values.nguoi_duyet || user?.cccd,
-        ghi_chu_duyet: values.ghi_chu_duyet,
-      };
-      if (action === "approve") {
-        await LeaveAPI.approveLeaveRequest(selected.id_don_nghi, payload);
+      const payload = { nguoi_duyet: user?.cccd, ghi_chu_duyet: note || undefined };
+      if (decision.action === "approve") {
+        await LeaveAPI.approveLeaveRequest(decision.record.id_don_nghi, payload);
         messageApi.success("Đã duyệt đơn nghỉ phép");
       } else {
-        await LeaveAPI.rejectLeaveRequest(selected.id_don_nghi, payload);
+        await LeaveAPI.rejectLeaveRequest(decision.record.id_don_nghi, payload);
         messageApi.success("Đã từ chối đơn nghỉ phép");
       }
-      setSelected(null);
+      setDecision(null);
       await fetchData();
-    } catch (error: any) {
-      messageApi.error(error.response?.data?.message || "Không cập nhật được đơn");
+    } catch (error) {
+      messageApi.error(getLeaveErrorMessage(error, "Không cập nhật được đơn"));
     } finally {
       setSaving(false);
     }
@@ -124,42 +101,35 @@ export default function ManagerLeaveApprovalPage() {
     <div style={{ minHeight: "100vh", background: colors.page, padding: 24 }}>
       {contextHolder}
       <Space direction="vertical" size={18} style={{ width: "100%" }}>
-        <Card style={{ borderRadius: 22, border: `1px solid ${colors.border}`, background: colors.card }}>
-          <Row justify="space-between" align="middle" gutter={[16, 16]}>
-            <Col>
-              <Space size={14}>
-                <div style={{ width: 54, height: 54, borderRadius: 16, display: "grid", placeItems: "center", background: "#0f766e", color: "#fff", fontSize: 22 }}>
-                  <FieldTimeOutlined />
-                </div>
-                <Space direction="vertical" size={2}>
-                  <Title level={3} style={{ margin: 0, color: colors.text }}>Duyệt nghỉ phép</Title>
-                  <Text style={{ color: colors.sub }}>Xem đơn chờ duyệt, duyệt hoặc từ chối kèm ghi chú cho nhân viên.</Text>
-                </Space>
-              </Space>
-            </Col>
-            <Col>
-              <Space wrap>
-                <Select
-                  value={status}
-                  onChange={setStatus}
-                  style={{ width: 180 }}
-                  options={[
-                    { value: "CHO_DUYET", label: "Chờ duyệt" },
-                    { value: "DA_DUYET", label: "Đã duyệt" },
-                    { value: "TU_CHOI", label: "Từ chối" },
-                    { value: "", label: "Tất cả" },
-                  ]}
-                />
-                <Button icon={<ReloadOutlined />} onClick={fetchData} style={{ borderRadius: 12 }}>Tải lại</Button>
-              </Space>
-            </Col>
-          </Row>
-        </Card>
+        <PageHeader
+          isDark={isDark}
+          icon={<FieldTimeOutlined />}
+          title="Duyệt nghỉ phép"
+          subtitle="Xem đơn chờ duyệt, duyệt hoặc từ chối kèm ghi chú cho nhân viên. Sau khi quyết định, không thể sửa lại."
+          extra={
+            <Space wrap>
+              <Select
+                value={status}
+                onChange={setStatus}
+                style={{ width: 180 }}
+                options={[
+                  { value: "CHO_DUYET", label: "Chờ duyệt (bước 1)" },
+                  { value: "CHO_HR_DUYET", label: "Chờ HR duyệt (bước 2)" },
+                  { value: "DA_DUYET", label: "Đã duyệt" },
+                  { value: "TU_CHOI", label: "Từ chối" },
+                  { value: "", label: "Tất cả" },
+                ]}
+              />
+              <Button icon={<ReloadOutlined />} onClick={fetchData} style={{ borderRadius: 12 }}>Tải lại</Button>
+            </Space>
+          }
+        />
 
         <Row gutter={[16, 16]}>
-          <Col xs={24} md={8}><Card style={{ borderRadius: 18, background: colors.card }}><Statistic title="Chờ duyệt" value={stats.pending} /></Card></Col>
-          <Col xs={24} md={8}><Card style={{ borderRadius: 18, background: colors.card }}><Statistic title="Đã duyệt" value={stats.approved} /></Card></Col>
-          <Col xs={24} md={8}><Card style={{ borderRadius: 18, background: colors.card }}><Statistic title="Từ chối" value={stats.rejected} /></Card></Col>
+          <Col xs={24} md={6}><StatTile isDark={isDark} color="#2563eb" icon={<HourglassOutlined />} title="Chờ duyệt (bước 1)" value={stats.pending} /></Col>
+          <Col xs={24} md={6}><StatTile isDark={isDark} color="#0d9488" icon={<FieldTimeOutlined />} title="Chờ HR duyệt (bước 2)" value={stats.waitingHr} /></Col>
+          <Col xs={24} md={6}><StatTile isDark={isDark} color="#16a34a" icon={<CheckCircleOutlined />} title="Đã duyệt" value={stats.approved} /></Col>
+          <Col xs={24} md={6}><StatTile isDark={isDark} color="#dc2626" icon={<CloseCircleOutlined />} title="Từ chối" value={stats.rejected} /></Col>
         </Row>
 
         <Card style={{ borderRadius: 22, border: `1px solid ${colors.border}`, background: colors.card }}>
@@ -167,8 +137,8 @@ export default function ManagerLeaveApprovalPage() {
             rowKey="id_don_nghi"
             loading={loading}
             dataSource={items}
-            locale={{ emptyText: <Empty description="Không có đơn nghỉ phép" /> }}
-            scroll={{ x: 1100 }}
+            locale={{ emptyText: <EmptyState message="Không có đơn nghỉ phép" /> }}
+            scroll={{ x: 1300 }}
             columns={[
               { title: "Mã đơn", dataIndex: "id_don_nghi" },
               { title: "Nhân viên", render: (_, r) => r.nhan_vien?.ho_ten || "--" },
@@ -179,9 +149,21 @@ export default function ManagerLeaveApprovalPage() {
               { title: "Số ngày", dataIndex: "so_ngay_yeu_cau" },
               { title: "Lý do", dataIndex: "ly_do", ellipsis: true },
               {
+                title: "Tiến trình duyệt",
+                width: 200,
+                render: (_, r) => (
+                  <Steps
+                    size="small"
+                    current={stageIndexOf(r.trang_thai)}
+                    status={r.trang_thai === "TU_CHOI" ? "error" : undefined}
+                    items={[{ title: "Trưởng phòng" }, { title: "HR" }, { title: "Hoàn tất" }]}
+                  />
+                ),
+              },
+              {
                 title: "Trạng thái",
                 dataIndex: "trang_thai",
-                render: (value: string) => <Tag color={statusMap[value]?.color}>{statusMap[value]?.text || value}</Tag>,
+                render: (value: string) => <LeaveStatusBadge kind="request" value={value} />,
               },
               {
                 title: "Thao tác",
@@ -192,6 +174,8 @@ export default function ManagerLeaveApprovalPage() {
                       <Button type="primary" icon={<CheckCircleOutlined />} onClick={() => openDecision(record, "approve")} style={{ borderRadius: 10 }}>Duyệt</Button>
                       <Button danger icon={<CloseCircleOutlined />} onClick={() => openDecision(record, "reject")} style={{ borderRadius: 10 }}>Từ chối</Button>
                     </Space>
+                  ) : record.trang_thai === "CHO_HR_DUYET" ? (
+                    <Text type="secondary" style={{ fontSize: 12.5 }}>Đang chờ HR duyệt bước cuối</Text>
                   ) : null,
               },
             ]}
@@ -199,25 +183,24 @@ export default function ManagerLeaveApprovalPage() {
         </Card>
       </Space>
 
-      <Modal
-        open={Boolean(selected)}
-        title={action === "approve" ? "Duyệt đơn nghỉ phép" : "Từ chối đơn nghỉ phép"}
-        onCancel={() => setSelected(null)}
-        onOk={() => form.submit()}
-        okText={action === "approve" ? "Duyệt" : "Từ chối"}
-        okButtonProps={{ danger: action === "reject" }}
-        confirmLoading={saving}
-        centered
+      <FormModalLayout
+        open={Boolean(decision)}
+        setOpen={(v) => !v && setDecision(null)}
+        isDark={isDark}
+        title={decision?.action === "approve" ? "Duyệt đơn nghỉ phép" : "Từ chối đơn nghỉ phép"}
+        subtitle={decision ? `Đơn ${decision.record.id_don_nghi} · ${decision.record.nhan_vien?.ho_ten || ""}` : undefined}
+        submitText={decision?.action === "approve" ? "Duyệt" : "Từ chối"}
+        loading={saving}
+        width={520}
+        onSubmit={submitDecision}
       >
-        <Form form={form} layout="vertical" onFinish={submitDecision}>
-          <Form.Item name="nguoi_duyet" label="CCCD người duyệt">
-            <Input placeholder="Tự lấy từ token nếu bỏ trống" />
-          </Form.Item>
-          <Form.Item name="ghi_chu_duyet" label="Ghi chú">
-            <Input.TextArea rows={4} placeholder="Nhập ghi chú duyệt/từ chối" />
-          </Form.Item>
-        </Form>
-      </Modal>
+        <Input.TextArea
+          rows={4}
+          placeholder="Ghi chú (tuỳ chọn)"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      </FormModalLayout>
     </div>
   );
 }

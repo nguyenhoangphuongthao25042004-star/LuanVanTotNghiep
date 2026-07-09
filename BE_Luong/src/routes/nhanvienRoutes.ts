@@ -2,17 +2,7 @@ import express, { Express } from "express";
 import { nhanVienController } from "../controllers/nhanvienController";
 import { authorizeRole, verifyToken } from "../middlewares/xacthucMiddleware";
 
-const selfRoles = [
-  "nhân viên",
-  "nhan vien",
-  "emp",
-  "employee",
-  "trưởng phòng",
-  "truong phong",
-  "manager",
-  "nhĂ¢n viĂªn",
-  "trÆ°á»Ÿng phĂ²ng",
-];
+const selfRoles = ["nhan_vien", "truong_phong"];
 
 const nhanVienRoutes = (app: Express) => {
   const router = express.Router();

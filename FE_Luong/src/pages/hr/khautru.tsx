@@ -1,10 +1,10 @@
-import { CalculatorOutlined, ReloadOutlined } from "@ant-design/icons";
-import { Button, Card, Col, Form, InputNumber, Row, Space, Statistic, Table, Tabs, Tag, Typography, message } from "antd";
+import { MinusCircleOutlined, ReloadOutlined, SafetyCertificateOutlined, BankOutlined, FileProtectOutlined, PercentageOutlined } from "@ant-design/icons";
+import { Button, Card, Col, Form, InputNumber, Row, Table, Tabs, Tag, message } from "antd";
 import { useEffect, useState } from "react";
 import { useTheme } from "../../context/giaodiencontext";
 import { getKhauTruReport } from "../../services/api.baocaonhansu";
-
-const { Title, Text } = Typography;
+import PageHeader from "../../components/common/PageHeader";
+import StatTile from "../../components/common/StatTile";
 
 const formatMoney = (value: number) =>
   new Intl.NumberFormat("vi-VN", {
@@ -24,8 +24,6 @@ export default function HRKhauTruPage() {
   const colors = {
     bg: isDark ? "#020617" : "#f6f8fb",
     card: isDark ? "#0f172a" : "#ffffff",
-    text: isDark ? "#f8fafc" : "#0f172a",
-    sub: isDark ? "#94a3b8" : "#64748b",
     border: isDark ? "rgba(148,163,184,0.18)" : "#e2e8f0",
   };
 
@@ -50,34 +48,27 @@ export default function HRKhauTruPage() {
   return (
     <div style={{ minHeight: "100vh", background: colors.bg, padding: 24 }}>
       {contextHolder}
-      <Card style={{ borderRadius: 24, borderColor: colors.border, background: colors.card, marginBottom: 20 }}>
-        <Row justify="space-between" align="middle" gutter={[16, 16]}>
-          <Col>
-            <Space size={16}>
-              <div style={{ width: 58, height: 58, borderRadius: 18, display: "grid", placeItems: "center", background: "linear-gradient(135deg,#0ea5e9,#2563eb)", color: "#fff", fontSize: 24 }}>
-                <CalculatorOutlined />
-              </div>
-              <Space direction="vertical" size={2}>
-                <Title level={3} style={{ margin: 0, color: colors.text }}>Khấu trừ lương</Title>
-                <Text style={{ color: colors.sub }}>Tổng hợp bảo hiểm, khấu trừ khác và thuế TNCN theo kỳ.</Text>
-              </Space>
-            </Space>
-          </Col>
-          <Col>
+      <div style={{ marginBottom: 20 }}>
+        <PageHeader
+          isDark={isDark}
+          icon={<MinusCircleOutlined />}
+          title="Khấu trừ lương"
+          subtitle="Tổng hợp bảo hiểm, khấu trừ khác và thuế TNCN theo kỳ."
+          extra={
             <Form form={form} layout="inline">
               <Form.Item name="thang"><InputNumber min={1} max={12} addonBefore="Tháng" /></Form.Item>
               <Form.Item name="nam"><InputNumber min={1900} addonBefore="Năm" /></Form.Item>
               <Button icon={<ReloadOutlined />} onClick={fetchData} style={{ borderRadius: 14 }}>Tải dữ liệu</Button>
             </Form>
-          </Col>
-        </Row>
-      </Card>
+          }
+        />
+      </div>
 
       <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
-        <Col xs={24} md={6}><Card style={{ borderRadius: 22, background: colors.card, borderColor: colors.border }}><Statistic title="Bảo hiểm NLĐ" value={data.summary?.tong_tien_bao_hiem_nhan_vien || 0} formatter={(v) => formatMoney(Number(v))} /></Card></Col>
-        <Col xs={24} md={6}><Card style={{ borderRadius: 22, background: colors.card, borderColor: colors.border }}><Statistic title="Bảo hiểm công ty" value={data.summary?.tong_tien_bao_hiem_cong_ty || 0} formatter={(v) => formatMoney(Number(v))} /></Card></Col>
-        <Col xs={24} md={6}><Card style={{ borderRadius: 22, background: colors.card, borderColor: colors.border }}><Statistic title="Khấu trừ khác" value={data.summary?.tong_tien_khau_tru_khac || 0} formatter={(v) => formatMoney(Number(v))} /></Card></Col>
-        <Col xs={24} md={6}><Card style={{ borderRadius: 22, background: colors.card, borderColor: colors.border }}><Statistic title="Thuế TNCN" value={data.summary?.tong_thue_tncn || 0} formatter={(v) => formatMoney(Number(v))} /></Card></Col>
+        <Col xs={24} md={6}><StatTile isDark={isDark} color="#2563eb" icon={<SafetyCertificateOutlined />} title="Bảo hiểm NLĐ" value={data.summary?.tong_tien_bao_hiem_nhan_vien || 0} formatter={(v) => formatMoney(Number(v))} /></Col>
+        <Col xs={24} md={6}><StatTile isDark={isDark} color="#0d9488" icon={<BankOutlined />} title="Bảo hiểm công ty" value={data.summary?.tong_tien_bao_hiem_cong_ty || 0} formatter={(v) => formatMoney(Number(v))} /></Col>
+        <Col xs={24} md={6}><StatTile isDark={isDark} color="#d97706" icon={<MinusCircleOutlined />} title="Khấu trừ khác" value={data.summary?.tong_tien_khau_tru_khac || 0} formatter={(v) => formatMoney(Number(v))} /></Col>
+        <Col xs={24} md={6}><StatTile isDark={isDark} color="#7c3aed" icon={<FileProtectOutlined />} title="Thuế TNCN" value={data.summary?.tong_thue_tncn || 0} formatter={(v) => formatMoney(Number(v))} /></Col>
       </Row>
 
       <Card style={{ borderRadius: 24, background: colors.card, borderColor: colors.border }}>
@@ -119,17 +110,15 @@ export default function HRKhauTruPage() {
               children: (
                 <Row gutter={[16, 16]}>
                   {[
-                    ["Có dữ liệu thuế", data.thue_tncn?.so_nhan_vien_co_du_lieu_thue],
-                    ["Phải đóng thuế", data.thue_tncn?.so_nhan_vien_phai_dong_thue],
-                    ["Không phải đóng", data.thue_tncn?.so_nhan_vien_khong_phai_dong_thue],
-                    ["Tổng người phụ thuộc", data.thue_tncn?.tong_than_nhan],
-                    ["Thu nhập chịu thuế", formatMoney(data.thue_tncn?.tong_thu_nhap_chiu_thue)],
-                    ["Tổng giảm trừ", formatMoney(data.thue_tncn?.tong_giam_tru)],
-                  ].map(([label, value]) => (
-                    <Col xs={24} md={8} key={String(label)}>
-                      <Card style={{ borderRadius: 18, borderColor: colors.border }}>
-                        <Statistic title={label} value={value as any} />
-                      </Card>
+                    { label: "Có dữ liệu thuế", value: data.thue_tncn?.so_nhan_vien_co_du_lieu_thue || 0, color: "#2563eb", icon: <FileProtectOutlined /> },
+                    { label: "Phải đóng thuế", value: data.thue_tncn?.so_nhan_vien_phai_dong_thue || 0, color: "#dc2626", icon: <PercentageOutlined /> },
+                    { label: "Không phải đóng", value: data.thue_tncn?.so_nhan_vien_khong_phai_dong_thue || 0, color: "#16a34a", icon: <SafetyCertificateOutlined /> },
+                    { label: "Tổng người phụ thuộc", value: data.thue_tncn?.tong_than_nhan || 0, color: "#7c3aed", icon: <BankOutlined /> },
+                    { label: "Thu nhập chịu thuế", value: formatMoney(data.thue_tncn?.tong_thu_nhap_chiu_thue), color: "#0d9488", icon: <FileProtectOutlined /> },
+                    { label: "Tổng giảm trừ", value: formatMoney(data.thue_tncn?.tong_giam_tru), color: "#d97706", icon: <MinusCircleOutlined /> },
+                  ].map((item) => (
+                    <Col xs={24} md={8} key={item.label}>
+                      <StatTile isDark={isDark} color={item.color} icon={item.icon} title={item.label} value={item.value} />
                     </Col>
                   ))}
                 </Row>

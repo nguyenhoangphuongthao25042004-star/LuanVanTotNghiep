@@ -153,6 +153,7 @@ const validateCaLamViec = (body: any, partial = false) => {
     if (body[field] !== undefined) toNumber(body[field], field);
   }
   if (body.so_phut_cho_phep_di_muon !== undefined) toNumber(body.so_phut_cho_phep_di_muon, "So phut cho phep di muon");
+  if (body.so_phut_cho_phep_ve_som !== undefined) toNumber(body.so_phut_cho_phep_ve_som, "So phut cho phep ve som");
   if (body.nguong_tinh_mot_cong !== undefined && body.nguong_tinh_nua_cong !== undefined && Number(body.nguong_tinh_nua_cong) > Number(body.nguong_tinh_mot_cong)) {
     throw new Error("Nguong tinh nua cong khong duoc lon hon nguong mot cong");
   }
@@ -169,6 +170,33 @@ const validateDieuChinhNgayCong = (body: any) => {
   if (body.so_phut_ve_som !== undefined) toNumber(body.so_phut_ve_som, "So phut ve som");
 };
 
+const validateDieuChinhNgayCongBatch = (body: any) => {
+  if (!Array.isArray(body.items) || body.items.length === 0) {
+    throw new Error("Danh sach dieu chinh cong khong duoc de trong");
+  }
+  for (const item of body.items) {
+    if (!item.id_ngay_cong) throw new Error("id_ngay_cong khong duoc de trong trong danh sach dieu chinh");
+    validateDieuChinhNgayCong(item);
+  }
+};
+
+const validateManualLog = (body: any) => {
+  if (!body.cccd_nv || !String(body.cccd_nv).trim()) {
+    throw new Error("Ma nhan vien khong duoc de trong");
+  }
+  validateLog(body);
+  if (!body.ngay_log) throw new Error("Ngay log khong duoc de trong");
+  if (!body.gio_log) throw new Error("Gio log khong duoc de trong");
+  validateTime(body.gio_log, "Gio log");
+};
+
+const validateImportLogs = (body: any) => {
+  if (!Array.isArray(body.items) || body.items.length === 0) {
+    throw new Error("Danh sach log cham cong import khong duoc de trong");
+  }
+  for (const item of body.items) validateManualLog(item);
+};
+
 export const chamcongValidation = {
   validateMonthYear,
   validateCreateBang,
@@ -180,4 +208,7 @@ export const chamcongValidation = {
   validateDonOt,
   validateCaLamViec,
   validateDieuChinhNgayCong,
+  validateDieuChinhNgayCongBatch,
+  validateManualLog,
+  validateImportLogs,
 };

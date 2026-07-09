@@ -1,6 +1,6 @@
 import API from "./api";
 
-export type LeaveStatus = "CHO_DUYET" | "DA_DUYET" | "TU_CHOI" | "HUY";
+export type LeaveStatus = "CHO_DUYET" | "CHO_HR_DUYET" | "DA_DUYET" | "TU_CHOI" | "HUY";
 
 export interface LeaveRequestPayload {
   id_don_nghi?: string;
@@ -19,6 +19,9 @@ export interface LeaveRequestPayload {
   // Luật BHXH 2024 / BLLĐ 2019 — mở rộng (việc riêng, ốm đau, dưỡng sức, ...)
   loai_ly_do?: string;
   id_nguoi_lien_quan?: string;
+  buoi_nghi?: "CA_NGAY" | "SANG" | "CHIEU";
+  // Hỗ trợ "tạo trước, bổ sung sau" — URL/mã tham chiếu chứng từ (không phải upload file thật, xem docs/backend-gap-leave.md mục 3)
+  tep_dinh_kem?: string;
 }
 
 export interface CreateLeaveOnBehalfPayload extends LeaveRequestPayload {
@@ -72,6 +75,7 @@ export interface LeaveResponseItem {
   } | null;
   tu_ngay: string;
   den_ngay: string | null;
+  buoi_nghi?: string | null;
   so_ngay_yeu_cau: number;
   so_ngay_duyet: number | null;
   tuoi_thai?: number | null;
@@ -87,9 +91,14 @@ export interface LeaveResponseItem {
   nguoi_duyet?: { cccd: string; ho_ten: string } | string | null;
   ngay_duyet?: string | null;
   ghi_chu_duyet?: string | null;
+  // Buoc 1 (truong phong duyet) cua quy trinh 2 buoc
+  nguoi_quan_ly_duyet?: { cccd: string; ho_ten: string } | string | null;
+  ngay_quan_ly_duyet?: string | null;
+  ghi_chu_quan_ly_duyet?: string | null;
   cccd_nguoi_tao?: string | null;
   tao_thay?: boolean;
   ly_do_tao_thay?: string | null;
+  tep_dinh_kem?: string | null;
   trang_thai: LeaveStatus;
 }
 
@@ -114,6 +123,54 @@ export interface LeaveHanMuc {
   so_ngay_duoc_nghi: number;
   so_ngay_da_nghi: number;
   so_ngay_con_lai: number;
+}
+
+export type LeaveAdjustmentType = "GRANT" | "DEDUCT" | "CORRECTION";
+
+export interface LeaveHanMucRecord {
+  id_han_muc: string;
+  cccd_nv: string;
+  ten_nhan_vien?: string;
+  id_loai_nghi: string;
+  ten_loai?: string;
+  ma_loai?: string;
+  nam: number;
+  so_ngay_duoc_nghi: number;
+  so_ngay_da_nghi: number;
+  so_ngay_con_lai: number;
+  ghi_chu?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LeaveHanMucFilters {
+  cccd_nv?: string;
+  id_loai_nghi?: string;
+  nam?: number;
+}
+
+export interface AdjustHanMucPayload {
+  cccd_nv: string;
+  id_loai_nghi: string;
+  nam: number;
+  loai_dieu_chinh: LeaveAdjustmentType;
+  so_ngay: number;
+  ly_do: string;
+}
+
+export interface LeaveHanMucHistory {
+  id_lich_su: string;
+  id_han_muc: string;
+  cccd_nv: string;
+  id_loai_nghi: string;
+  nam: number;
+  loai_dieu_chinh: LeaveAdjustmentType;
+  so_ngay_dieu_chinh: number;
+  so_ngay_con_lai_truoc: number;
+  so_ngay_con_lai_sau: number;
+  ly_do: string;
+  cccd_nguoi_dieu_chinh?: string | null;
+  created_at: string;
 }
 
 export interface LeaveOption {
@@ -176,6 +233,9 @@ const rejectLeaveRequest = (
 const cancelLeaveRequest = (id: string) =>
   API.delete(`/don-nghi-phep/delete/${id}`);
 
+const updateLeaveAttachment = (id: string, tep_dinh_kem: string) =>
+  API.put(`/don-nghi-phep/${id}/tep-dinh-kem`, { tep_dinh_kem });
+
 const listLeaveTypes = () => API.get("/loai-nghi-phep");
 
 const createLeaveType = (payload: any) =>
@@ -198,6 +258,14 @@ const updateLeaveTarget = (id: string, payload: any) =>
 
 const deleteLeaveTarget = (id: string) =>
   API.delete(`/doi-tuong-nghi-phep/delete/${id}`);
+
+const getHanMuc = (params?: LeaveHanMucFilters) => API.get("/don-nghi-phep/han-muc", { params });
+
+const adjustHanMuc = (payload: AdjustHanMucPayload) =>
+  API.post("/don-nghi-phep/han-muc/dieu-chinh", payload);
+
+const getLichSuDieuChinhHanMuc = (params?: { id_han_muc?: string; cccd_nv?: string }) =>
+  API.get("/don-nghi-phep/han-muc/lich-su", { params });
 
 const listLeavePolicies = () => API.get("/chinh-sach-nghi-phep");
 
@@ -222,6 +290,7 @@ export const LeaveAPI = {
   approveLeaveRequest,
   rejectLeaveRequest,
   cancelLeaveRequest,
+  updateLeaveAttachment,
   listLeaveTypes,
   createLeaveType,
   updateLeaveType,
@@ -230,6 +299,9 @@ export const LeaveAPI = {
   createLeaveTarget,
   updateLeaveTarget,
   deleteLeaveTarget,
+  getHanMuc,
+  adjustHanMuc,
+  getLichSuDieuChinhHanMuc,
   listLeavePolicies,
   createLeavePolicy,
   updateLeavePolicy,

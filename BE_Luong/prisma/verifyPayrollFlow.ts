@@ -28,10 +28,8 @@ const generateAndLockPayroll = async (thang: number, nam: number, hrCccd: string
   const id = `KL${nam}${String(thang).padStart(2, "0")}`;
   await bangluongService.createKyLuong({ thang, nam }, { cccd: hrCccd });
   await bangluongService.generatePayroll(id);
-  await bangluongService.submitKyLuong(id);
-  await bangluongService.approveKyLuong(id, { cccd: hrCccd });
-  await bangluongService.publishKyLuong(id);
-  await bangluongService.lockKyLuong(id);
+  await bangluongService.sendTemporaryPayslips(id, { cccd: hrCccd });
+  await bangluongService.lockKyLuong(id, { cccd: hrCccd });
   return id;
 };
 

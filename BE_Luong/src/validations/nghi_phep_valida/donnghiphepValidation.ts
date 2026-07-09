@@ -1,10 +1,5 @@
 import { isValidDateInput, parseDateInput } from "../../utils/ngaythang";
-import {
-  CHAM_CON_OM_TABLE,
-  DUONG_SUC_OM_TABLE,
-  DUONG_SUC_TS_TABLE,
-  VIEC_RIENG_TABLE,
-} from "../../utils/quydinhnghiphep";
+import { CHAM_CON_OM_TABLE } from "../../utils/quydinhnghiphep";
 
 const isEmpty = (value: any) => value === undefined || value === null || value === "";
 
@@ -48,23 +43,6 @@ const validateMaternityInputs = (body: any) => {
 };
 
 /**
- * Luật BLLĐ 2019 Điều 113 — việc riêng (3/3/3/1/1 ngày, có/không hưởng lương).
- * Body phải có loai_ly_do ∈ VIEC_RIENG_TABLE; id_nguoi_lien_quan optional (FK than_nhan).
- */
-const validateViecRiengInputs = (body: any) => {
-  if (isEmpty(body.loai_ly_do)) {
-    throw new Error("LOAI_LY_DO_REQUIRED");
-  }
-  if (!Object.prototype.hasOwnProperty.call(VIEC_RIENG_TABLE, body.loai_ly_do)) {
-    throw new Error("LOAI_LY_DO_KHONG_PH_HOP");
-  }
-  // id_nguoi_lien_quan optional — có thể để trống cho NV tự khai
-  if (body.id_nguoi_lien_quan && String(body.id_nguoi_lien_quan).length !== 12) {
-    throw new Error("ID_NGUOI_LIEN_QUAN_INVALID");
-  }
-};
-
-/**
  * BHXH 2024 Điều 38 — chăm con ốm (20/15 ngày/năm/con).
  * Yêu cầu loai_ly_do ∈ {CON_OM_DUOI_3, CON_OM_3_7} + id_nguoi_lien_quan (con).
  */
@@ -83,31 +61,20 @@ const validateChamConOmInputs = (body: any) => {
   }
 };
 
-/**
- * BHXH 2024 Điều 41 — dưỡng sức sau ốm.
- * Yêu cầu loai_ly_do ∈ {BENH_DAI_NGAY, PHU_THUAT, KHAC}.
- * Cross-check ≥30 ngày ốm trong năm do service đảm nhiệm.
- */
-const validateDuongSucOmInputs = (body: any) => {
-  if (isEmpty(body.loai_ly_do)) {
-    throw new Error("LOAI_LY_DO_REQUIRED");
-  }
-  if (!Object.prototype.hasOwnProperty.call(DUONG_SUC_OM_TABLE, body.loai_ly_do)) {
-    throw new Error("LOAI_LY_DO_KHONG_PH_HOP");
-  }
-};
+const BUOI_NGHI_VALUES = ["SANG", "CHIEU", "CA_NGAY"];
 
-/**
- * BHXH 2024 Điều 41 — dưỡng sức sau thai sản.
- * Yêu cầu loai_ly_do ∈ {SINH_CON_2, SINH_CON_PT, KHAC}.
- * Cross-check 30 ngày đầu sau thai sản do service đảm nhiệm.
- */
-const validateDuongSucThaiSanInputs = (body: any) => {
-  if (isEmpty(body.loai_ly_do)) {
-    throw new Error("LOAI_LY_DO_REQUIRED");
+const validateBuoiNghi = (body: any) => {
+  if (isEmpty(body.buoi_nghi)) return;
+  const value = String(body.buoi_nghi).toUpperCase();
+  if (!BUOI_NGHI_VALUES.includes(value)) {
+    throw new Error("BUOI_NGHI_KHONG_HOP_LE");
   }
-  if (!Object.prototype.hasOwnProperty.call(DUONG_SUC_TS_TABLE, body.loai_ly_do)) {
-    throw new Error("LOAI_LY_DO_KHONG_PH_HOP");
+  if (
+    ["SANG", "CHIEU"].includes(value) &&
+    !isEmpty(body.den_ngay) &&
+    parseDateInput(body.den_ngay).getTime() !== parseDateInput(body.tu_ngay).getTime()
+  ) {
+    throw new Error("NGHI_NUA_NGAY_CHI_AP_DUNG_1_NGAY");
   }
 };
 
@@ -140,13 +107,10 @@ const validateCreateDonNghiPhep = (body: any) => {
   }
 
   validateMaternityInputs(body);
-  // Dispatch theo id_doi_tuong_nghi nếu có — service sẽ gọi các validateViecRieng/... phù hợp
-  // Validation mức body được thực hiện sớm ở controller nếu cần (tránh tạo đơn rồi mới lỗi)
+  validateBuoiNghi(body);
+  // Dispatch theo id_doi_tuong_nghi nếu có — service sẽ gọi validateChamConOmInputs khi phù hợp
   if (body.id_doi_tuong_nghi) {
     const idDoiTuong = String(body.id_doi_tuong_nghi).toUpperCase();
-    if (idDoiTuong === "DT_VR") validateViecRiengInputs(body);
-    if (idDoiTuong === "DT_DS_OM") validateDuongSucOmInputs(body);
-    if (idDoiTuong === "DT_DS_TS") validateDuongSucThaiSanInputs(body);
     if (idDoiTuong === "DT_CON_OM") validateChamConOmInputs(body);
   }
 };
@@ -163,12 +127,32 @@ const validateRejectDonNghiPhep = (body: any) => {
   }
 };
 
+const LOAI_DIEU_CHINH_HAN_MUC = ["GRANT", "DEDUCT", "CORRECTION"];
+
+const validateAdjustHanMuc = (body: any) => {
+  if (isEmpty(body.cccd_nv) || String(body.cccd_nv).length !== 12) {
+    throw new Error("CCCD nhan vien phai co 12 ky tu");
+  }
+  if (isEmpty(body.id_loai_nghi)) throw new Error("Loai nghi phep khong duoc de trong");
+  if (isEmpty(body.nam) || !Number.isInteger(Number(body.nam))) {
+    throw new Error("Nam khong hop le");
+  }
+  if (!LOAI_DIEU_CHINH_HAN_MUC.includes(String(body.loai_dieu_chinh || "").toUpperCase())) {
+    throw new Error("Loai dieu chinh phai la GRANT, DEDUCT hoac CORRECTION");
+  }
+  const soNgay = Number(body.so_ngay);
+  if (isEmpty(body.so_ngay) || Number.isNaN(soNgay) || soNgay === 0) {
+    throw new Error("So ngay dieu chinh phai khac 0");
+  }
+  if (isEmpty(body.ly_do) || !String(body.ly_do).trim()) {
+    throw new Error("Ly do dieu chinh han muc khong duoc de trong");
+  }
+};
+
 export const donnghiphepValidation = {
   validateCreateDonNghiPhep,
   validateApproveDonNghiPhep,
   validateRejectDonNghiPhep,
-  validateViecRiengInputs,
   validateChamConOmInputs,
-  validateDuongSucOmInputs,
-  validateDuongSucThaiSanInputs,
+  validateAdjustHanMuc,
 };

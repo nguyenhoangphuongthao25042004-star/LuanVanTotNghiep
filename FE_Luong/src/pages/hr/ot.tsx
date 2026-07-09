@@ -1,17 +1,15 @@
-import { ClockCircleOutlined, ReloadOutlined, SearchOutlined, SyncOutlined } from "@ant-design/icons";
-import { Button, Card, Col, Empty, Input, Row, Select, Space, Statistic, Table, Tag, Typography, message } from "antd";
+import { CheckCircleOutlined, ClockCircleOutlined, FileTextOutlined, ReloadOutlined, SearchOutlined, SyncOutlined } from "@ant-design/icons";
+import { Button, Card, Col, Input, Row, Select, Space, Table, Tag, Typography, message } from "antd";
 import dayjs from "dayjs";
 import { useEffect, useMemo, useState } from "react";
 import { useTheme } from "../../context/giaodiencontext";
 import { AttendanceAPI } from "../../services/api.chamcong";
+import PageHeader from "../../components/common/PageHeader";
+import StatTile from "../../components/common/StatTile";
+import EmptyState from "../../components/common/EmptyState";
+import { AttendanceStatusBadge } from "../../components/attendance/statusMaps";
 
-const { Title, Text } = Typography;
-
-const statusColor: Record<string, string> = {
-  PENDING: "gold",
-  APPROVED: "green",
-  REJECTED: "red",
-};
+const { Text } = Typography;
 
 const fmtDate = (value?: string) => value ? dayjs(value).format("DD/MM/YYYY") : "--";
 const periodLabel = (period?: any) => period ? `tháng ${period.thang}/${period.nam}` : "tháng --/----";
@@ -51,7 +49,7 @@ export default function HROTPage() {
     approved: items.filter((item) => item.trang_thai === "APPROVED").length,
     hours: items
       .filter((item) => item.trang_thai === "APPROVED")
-      .reduce((sum, item) => sum + Number(item.so_gio_thuc_te || 0), 0),
+      .reduce((sum, item) => sum + Number(item.so_gio_dang_ky || 0), 0),
   }), [items]);
 
   const loadPeriods = async () => {
@@ -103,50 +101,41 @@ export default function HROTPage() {
     <div style={{ minHeight: "100vh", background: colors.bg, padding: 24 }}>
       {contextHolder}
       <Space direction="vertical" size={16} style={{ width: "100%" }}>
-        <Card style={{ borderRadius: 8, background: colors.card, borderColor: colors.border }}>
-          <Row justify="space-between" align="middle" gutter={[16, 16]}>
-            <Col>
-              <Space size={16}>
-                <div style={{ width: 52, height: 52, borderRadius: 8, display: "grid", placeItems: "center", background: "#2563eb", color: "#fff", fontSize: 22 }}>
-                  <ClockCircleOutlined />
-                </div>
-                <Space direction="vertical" size={2}>
-                  <Title level={3} style={{ margin: 0, color: colors.text }}>Quản lý đơn OT</Title>
-                  <Text style={{ color: colors.sub }}>Đơn hiển thị ngay khi nhân viên gửi. Chọn kỳ chỉ để đối chiếu log và tính giờ OT thực tế.</Text>
-                </Space>
-              </Space>
-            </Col>
-            <Col>
-              <Space wrap>
-                <Select
-                  style={{ width: 230 }}
-                  value={selectedPeriod}
-                  placeholder="Chọn tháng"
-                  onChange={setSelectedPeriod}
-                  options={periods.map((item) => ({ value: item.id_ky_cong, label: `Tháng ${item.thang}/${item.nam} - ${item.trang_thai}` }))}
-                />
-                <Input prefix={<SearchOutlined />} placeholder="Tìm nhân viên/đơn OT" value={keyword} onChange={(event) => setKeyword(event.target.value)} />
-                <Button icon={<ReloadOutlined />} onClick={fetchData}>Tải lại</Button>
-                <Button type="primary" icon={<SyncOutlined />} loading={saving} disabled={!currentPeriod || currentPeriod.trang_thai === "CLOSED"} onClick={recalcPeriod}>Tính lại công</Button>
-              </Space>
-            </Col>
-          </Row>
-        </Card>
+        <PageHeader
+          isDark={isDark}
+          icon={<ClockCircleOutlined />}
+          title="Quản lý đơn OT"
+          subtitle="Đơn hiển thị ngay khi nhân viên gửi. Chọn kỳ chỉ để đối chiếu log và tính giờ OT thực tế."
+          extra={
+            <Space wrap>
+              <Select
+                style={{ width: 230 }}
+                value={selectedPeriod}
+                placeholder="Chọn tháng"
+                onChange={setSelectedPeriod}
+                options={periods.map((item) => ({ value: item.id_ky_cong, label: `Tháng ${item.thang}/${item.nam} - ${item.trang_thai}` }))}
+              />
+              <Input prefix={<SearchOutlined />} placeholder="Tìm nhân viên/đơn OT" value={keyword} onChange={(event) => setKeyword(event.target.value)} />
+              <Button icon={<ReloadOutlined />} onClick={fetchData}>Tải lại</Button>
+              <Button type="primary" icon={<SyncOutlined />} loading={saving} disabled={!currentPeriod || currentPeriod.trang_thai === "CLOSED"} onClick={recalcPeriod}>Tính lại công</Button>
+            </Space>
+          }
+        />
 
         <Row gutter={[16, 16]}>
-          <Col xs={24} md={6}><Card style={{ borderRadius: 8 }}><Statistic title="Tổng đơn" value={stats.total} /></Card></Col>
-          <Col xs={24} md={6}><Card style={{ borderRadius: 8 }}><Statistic title="Chờ duyệt" value={stats.pending} valueStyle={{ color: "#d97706" }} /></Card></Col>
-          <Col xs={24} md={6}><Card style={{ borderRadius: 8 }}><Statistic title="Đã duyệt" value={stats.approved} valueStyle={{ color: "#16a34a" }} /></Card></Col>
-          <Col xs={24} md={6}><Card style={{ borderRadius: 8 }}><Statistic title="Giờ OT thực tế" value={stats.hours.toFixed(1)} suffix="h" valueStyle={{ color: "#7c3aed" }} /></Card></Col>
+          <Col xs={24} md={6}><StatTile isDark={isDark} color="#2563eb" icon={<FileTextOutlined />} title="Tổng đơn" value={stats.total} /></Col>
+          <Col xs={24} md={6}><StatTile isDark={isDark} color="#d97706" icon={<ClockCircleOutlined />} title="Chờ duyệt" value={stats.pending} /></Col>
+          <Col xs={24} md={6}><StatTile isDark={isDark} color="#16a34a" icon={<CheckCircleOutlined />} title="Đã duyệt" value={stats.approved} /></Col>
+          <Col xs={24} md={6}><StatTile isDark={isDark} color="#7c3aed" icon={<SyncOutlined />} title="Giờ đăng ký đã duyệt" value={stats.hours.toFixed(1)} suffix="h" /></Col>
         </Row>
 
-        <Card style={{ borderRadius: 8, background: colors.card, borderColor: colors.border }}>
+        <Card style={{ borderRadius: 18, background: colors.card, borderColor: colors.border }}>
           <Table
             rowKey="id_don_ot"
             loading={loading}
             dataSource={filteredItems}
             scroll={{ x: 1050 }}
-            locale={{ emptyText: <Empty description="Chưa có đơn OT" /> }}
+            locale={{ emptyText: <EmptyState message="Chưa có đơn OT" /> }}
             columns={[
               { title: "Mã đơn", dataIndex: "id_don_ot", fixed: "left", width: 130 },
               { title: "Nhân viên", width: 220, render: (_: any, r: any) => <Space direction="vertical" size={0}><Text strong>{r.nhan_vien?.ho_ten || r.cccd_nv}</Text><Text type="secondary">{r.cccd_nv}</Text></Space> },
@@ -154,10 +143,9 @@ export default function HROTPage() {
               { title: "Bắt đầu", dataIndex: "gio_bat_dau", width: 100 },
               { title: "Kết thúc", dataIndex: "gio_ket_thuc", width: 100 },
               { title: "Giờ đăng ký", dataIndex: "so_gio_dang_ky", align: "center", width: 120, render: (v) => `${v || 0}h` },
-              { title: "Giờ thực tế", dataIndex: "so_gio_thuc_te", align: "center", width: 110, render: (v) => `${v || 0}h` },
               { title: "Kỳ công", dataIndex: "id_ky_cong", width: 110, render: (v) => v || <Tag>Chưa mở kỳ</Tag> },
               { title: "Lý do", dataIndex: "ly_do", ellipsis: true },
-              { title: "Trạng thái", dataIndex: "trang_thai", width: 120, render: (v) => <Tag color={statusColor[v]}>{v}</Tag> },
+              { title: "Trạng thái", dataIndex: "trang_thai", width: 130, render: (v) => <AttendanceStatusBadge kind="don-ot" value={v} /> },
               { title: "Phản hồi", dataIndex: "phan_hoi", ellipsis: true },
               { title: "Ngày duyệt", dataIndex: "ngay_duyet", width: 160, render: (v) => v ? dayjs(v).format("DD/MM/YYYY HH:mm") : "--" },
             ]}

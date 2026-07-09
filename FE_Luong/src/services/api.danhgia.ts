@@ -1,25 +1,10 @@
 import API from "./api";
+import type { P1ApplyRequest, P1PreviewRowInput } from "../types/p1";
 
+// Các hàm nhóm/tiêu chí/hệ số đánh giá cũ (`/danh-gia/nhom`, `/danh-gia/tieu-chi`,
+// `/danh-gia/cau-hinh-he-so`, `/danh-gia/hr/form-danh-gia-chuc-vu`) đã bị xoá khỏi file này ở
+// Phase 3 — các route đó không còn tồn tại trên backend (xem docs/backend-gap-p2.md, mục 7).
 export const DanhGiaAPI = {
-  getNhom: () => API.get("/danh-gia/nhom"),
-  createNhom: (data: any) => API.post("/danh-gia/nhom", data),
-  updateNhom: (id: string, data: any) => API.put(`/danh-gia/nhom/${id}`, data),
-  deleteNhom: (id: string) => API.delete(`/danh-gia/nhom/${id}`),
-
-  getTieuChi: (params?: { id_nhom?: string }) =>
-    API.get("/danh-gia/tieu-chi", { params }),
-  createTieuChi: (data: any) => API.post("/danh-gia/tieu-chi", data),
-  updateTieuChi: (id: string, data: any) =>
-    API.put(`/danh-gia/tieu-chi/${id}`, data),
-  deleteTieuChi: (id: string) => API.delete(`/danh-gia/tieu-chi/${id}`),
-
-  getCauHinhHeSo: () => API.get("/danh-gia/cau-hinh-he-so"),
-  createCauHinhHeSo: (data: any) => API.post("/danh-gia/cau-hinh-he-so", data),
-  updateCauHinhHeSo: (id: string, data: any) =>
-    API.put(`/danh-gia/cau-hinh-he-so/${id}`, data),
-  deleteCauHinhHeSo: (id: string) =>
-    API.delete(`/danh-gia/cau-hinh-he-so/${id}`),
-
   getCauHinhLuong: () => API.get("/danh-gia/cau-hinh-luong"),
   createCauHinhLuong: (data: any) => API.post("/danh-gia/cau-hinh-luong", data),
   updateCauHinhLuong: (id: string, data: any) =>
@@ -27,7 +12,6 @@ export const DanhGiaAPI = {
   deleteCauHinhLuong: (id: string) =>
     API.delete(`/danh-gia/cau-hinh-luong/${id}`),
 
-  getFormDanhGiaChucVu: () => API.get("/danh-gia/hr/form-danh-gia-chuc-vu"),
   getDanhGiaChucVu: (params?: { id_chuc_vu?: string }) =>
     API.get("/danh-gia/chuc-vu-danh-gia", { params }),
   getChiTietDanhGiaChucVu: (id: string) =>
@@ -45,8 +29,10 @@ export const DanhGiaAPI = {
   getBangBacLuongPreview: (id?: string) =>
     API.get(id ? `/danh-gia/bac-luong/preview/${id}` : "/danh-gia/bac-luong/preview"),
   getP1TemplatePositions: () => API.get("/danh-gia/p1/chuc-vu-mau"),
-  previewP1SalaryDraft: (rows: any[]) => API.post("/danh-gia/p1/bang-luong/preview", { rows }),
-  createP1SalaryDraft: (rows: any[]) => API.post("/danh-gia/p1/bang-luong", { rows }),
-  applyP1SalaryDraft: (data?: { ids?: string[]; ngay_ap_dung?: string; ly_do?: string; bac_mapping?: Array<{ id_chuc_vu: string; tu_bac: number; den_bac: number }> }) =>
+  previewP1SalaryDraft: (rows: P1PreviewRowInput[]) =>
+    API.post("/danh-gia/p1/bang-luong/preview", { rows }),
+  createP1SalaryDraft: (rows: P1PreviewRowInput[]) =>
+    API.post("/danh-gia/p1/bang-luong", { rows }),
+  applyP1SalaryDraft: (data?: P1ApplyRequest) =>
     API.post("/danh-gia/p1/bang-luong/ap-dung", data || {}),
 };

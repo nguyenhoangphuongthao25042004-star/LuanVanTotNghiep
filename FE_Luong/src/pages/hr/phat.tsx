@@ -1,10 +1,10 @@
-import { ExclamationCircleOutlined, ReloadOutlined } from "@ant-design/icons";
-import { Button, Card, Col, Form, InputNumber, Row, Space, Statistic, Table, Tag, Typography, message } from "antd";
+import { ExclamationCircleOutlined, FileTextOutlined, ReloadOutlined, TeamOutlined, WalletOutlined } from "@ant-design/icons";
+import { Button, Card, Col, Form, InputNumber, Row, Table, Tag, message } from "antd";
 import { useEffect, useState } from "react";
 import { useTheme } from "../../context/giaodiencontext";
 import { getThuongPhatReport } from "../../services/api.baocaonhansu";
-
-const { Title, Text } = Typography;
+import PageHeader from "../../components/common/PageHeader";
+import StatTile from "../../components/common/StatTile";
 
 const formatMoney = (value: number) =>
   new Intl.NumberFormat("vi-VN", {
@@ -51,33 +51,26 @@ export default function HRPhatPage() {
   return (
     <div style={{ minHeight: "100vh", background: colors.bg, padding: 24 }}>
       {contextHolder}
-      <Card style={{ borderRadius: 24, background: colors.card, borderColor: colors.border, marginBottom: 20 }}>
-        <Row justify="space-between" align="middle" gutter={[16, 16]}>
-          <Col>
-            <Space size={16}>
-              <div style={{ width: 58, height: 58, borderRadius: 18, display: "grid", placeItems: "center", background: "linear-gradient(135deg,#ef4444,#f97316)", color: "#fff", fontSize: 24 }}>
-                <ExclamationCircleOutlined />
-              </div>
-              <Space direction="vertical" size={2}>
-                <Title level={3} style={{ margin: 0, color: colors.text }}>Phạt nhân viên</Title>
-                <Text style={{ color: colors.sub }}>Danh sách quyết định phạt theo tháng.</Text>
-              </Space>
-            </Space>
-          </Col>
-          <Col>
+      <div style={{ marginBottom: 20 }}>
+        <PageHeader
+          isDark={isDark}
+          icon={<ExclamationCircleOutlined />}
+          title="Phạt nhân viên"
+          subtitle="Danh sách quyết định phạt theo tháng."
+          extra={
             <Form form={form} layout="inline">
               <Form.Item name="thang"><InputNumber min={1} max={12} addonBefore="Tháng" /></Form.Item>
               <Form.Item name="nam"><InputNumber min={1900} addonBefore="Năm" /></Form.Item>
               <Button icon={<ReloadOutlined />} onClick={fetchData} style={{ borderRadius: 14 }}>Tải dữ liệu</Button>
             </Form>
-          </Col>
-        </Row>
-      </Card>
+          }
+        />
+      </div>
 
       <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
-        <Col xs={24} md={8}><Card style={{ borderRadius: 22, background: colors.card, borderColor: colors.border }}><Statistic title="Quyết định" value={summary.tong_quyet_dinh || 0} /></Card></Col>
-        <Col xs={24} md={8}><Card style={{ borderRadius: 22, background: colors.card, borderColor: colors.border }}><Statistic title="Nhân viên" value={summary.so_nhan_vien || 0} /></Card></Col>
-        <Col xs={24} md={8}><Card style={{ borderRadius: 22, background: colors.card, borderColor: colors.border }}><Statistic title="Tổng phạt" value={summary.tong_phat || 0} formatter={(v) => formatMoney(Number(v))} /></Card></Col>
+        <Col xs={24} md={8}><StatTile isDark={isDark} color="#dc2626" icon={<FileTextOutlined />} title="Quyết định" value={summary.tong_quyet_dinh || 0} /></Col>
+        <Col xs={24} md={8}><StatTile isDark={isDark} color="#2563eb" icon={<TeamOutlined />} title="Nhân viên" value={summary.so_nhan_vien || 0} /></Col>
+        <Col xs={24} md={8}><StatTile isDark={isDark} color="#d97706" icon={<WalletOutlined />} title="Tổng phạt" value={summary.tong_phat || 0} formatter={(v) => formatMoney(Number(v))} /></Col>
       </Row>
 
       <Card style={{ borderRadius: 24, background: colors.card, borderColor: colors.border }}>

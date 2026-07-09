@@ -20,7 +20,6 @@ import {
   Row,
   Select,
   Space,
-  Statistic,
   Switch,
   Table,
   Tabs,
@@ -33,12 +32,14 @@ import { useEffect, useMemo, useState } from "react";
 
 import { useTheme } from "../../context/giaodiencontext";
 import FormModalLayout from "../../components/common/bocucmodalbieumau";
+import PageHeader from "../../components/common/PageHeader";
+import StatTile from "../../components/common/StatTile";
 import {
   CauHinhLuongAPI,
   type CrudEndpoint,
 } from "../../services/api.cauhinhluong";
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 const { TextArea } = Input;
 
 type FieldType = "text" | "number" | "select" | "switch" | "textarea";
@@ -933,45 +934,13 @@ export default function ThietLapKhauTru({
         }
       `}</style>
 
-      <Card
-        style={{
-          marginBottom: 20,
-          background: isDark
-            ? "linear-gradient(135deg,#0f172a 0%,#111827 100%)"
-            : "linear-gradient(135deg,#ffffff 0%,#f8fafc 100%)",
-          borderColor: colors.border,
-          borderRadius: 24,
-          overflow: "hidden",
-        }}
-      >
-        <Row align="middle" justify="space-between" gutter={[16, 16]}>
-          <Col>
-            <Space size={16}>
-              <div
-                style={{
-                  width: 56,
-                  height: 56,
-                  borderRadius: 18,
-                  display: "grid",
-                  placeItems: "center",
-                  background: "linear-gradient(135deg,#2563eb,#4f46e5)",
-                  color: "#fff",
-                  fontSize: 24,
-                }}
-              >
-                <SettingOutlined />
-              </div>
-              <Space direction="vertical" size={0}>
-                <Title level={3} style={{ margin: 0, color: colors.text }}>
-                  {pageTitle}
-                </Title>
-                <Text style={{ color: colors.sub }}>
-                  {pageDescription}
-                </Text>
-              </Space>
-            </Space>
-          </Col>
-          <Col>
+      <div style={{ marginBottom: 20 }}>
+        <PageHeader
+          isDark={isDark}
+          icon={<SettingOutlined />}
+          title={pageTitle}
+          subtitle={pageDescription}
+          extra={
             <Space>
               <Button
                 icon={<ReloadOutlined />}
@@ -1009,47 +978,19 @@ export default function ThietLapKhauTru({
                 </Button>
               )}
             </Space>
-          </Col>
-        </Row>
-      </Card>
+          }
+        />
+      </div>
 
       <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
         <Col xs={24} md={8}>
-          <Card
-            style={{
-              background: colors.card,
-              borderColor: colors.border,
-              borderRadius: 24,
-            }}
-          >
-            <Statistic title="Tổng cấu hình" value={data.length} prefix={<FileProtectOutlined />} />
-          </Card>
+          <StatTile isDark={isDark} color="#2563eb" icon={<FileProtectOutlined />} title="Tổng cấu hình" value={data.length} />
         </Col>
         <Col xs={24} md={8}>
-          <Card
-            style={{
-              background: colors.card,
-              borderColor: colors.border,
-              borderRadius: 24,
-            }}
-          >
-            <Statistic
-              title="Đang áp dụng"
-              value={activeCount}
-              prefix={<GiftOutlined />}
-            />
-          </Card>
+          <StatTile isDark={isDark} color="#16a34a" icon={<GiftOutlined />} title="Đang áp dụng" value={activeCount} />
         </Col>
         <Col xs={24} md={8}>
-          <Card
-            style={{
-              background: colors.card,
-              borderColor: colors.border,
-              borderRadius: 24,
-            }}
-          >
-            <Statistic title="Tạm ngưng" value={inactiveCount} prefix={<CalendarOutlined />} />
-          </Card>
+          <StatTile isDark={isDark} color="#d97706" icon={<CalendarOutlined />} title="Tạm ngưng" value={inactiveCount} />
         </Col>
       </Row>
 

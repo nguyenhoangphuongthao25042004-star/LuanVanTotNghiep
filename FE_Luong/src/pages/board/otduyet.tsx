@@ -1,24 +1,16 @@
-import { CheckCircleOutlined, CloseCircleOutlined, ClockCircleOutlined, EyeOutlined, ReloadOutlined, SearchOutlined } from "@ant-design/icons";
-import { Button, Card, Col, DatePicker, Descriptions, Drawer, Empty, Form, Input, Row, Select, Space, Statistic, Table, Tag, Typography, message } from "antd";
+import { CheckCircleOutlined, CheckSquareOutlined, ClockCircleOutlined, CloseCircleOutlined, EyeOutlined, ReloadOutlined, SearchOutlined } from "@ant-design/icons";
+import { Button, Card, Col, DatePicker, Descriptions, Drawer, Form, Input, Row, Select, Space, Table, Tag, Typography, message } from "antd";
 import dayjs from "dayjs";
 import { useEffect, useMemo, useState } from "react";
 import FormModalLayout from "../../components/common/bocucmodalbieumau";
+import PageHeader from "../../components/common/PageHeader";
+import StatTile from "../../components/common/StatTile";
+import EmptyState from "../../components/common/EmptyState";
+import { AttendanceStatusBadge } from "../../components/attendance/statusMaps";
 import { useTheme } from "../../context/giaodiencontext";
 import { AttendanceAPI } from "../../services/api.chamcong";
 
-const { Title, Text } = Typography;
-
-const statusColor: Record<string, string> = {
-  PENDING: "gold",
-  APPROVED: "green",
-  REJECTED: "red",
-};
-
-const statusText: Record<string, string> = {
-  PENDING: "Chờ duyệt",
-  APPROVED: "Đã duyệt",
-  REJECTED: "Từ chối",
-};
+const { Text } = Typography;
 
 const fmtDate = (value?: string) => (value ? dayjs(value).format("DD/MM/YYYY") : "--");
 const fmtTime = (value?: string) => value || "--";
@@ -37,10 +29,8 @@ export default function BoardOtApprovalPage() {
 
   const colors = {
     page: isDark ? "#0f172a" : "#f5f7fb",
-    card: isDark ? "#111827" : "#ffffff",
+    card: isDark ? "#1e293b" : "#ffffff",
     border: isDark ? "#334155" : "#e5e7eb",
-    text: isDark ? "#f8fafc" : "#0f172a",
-    sub: isDark ? "#94a3b8" : "#64748b",
   };
 
   const filteredItems = useMemo(() => {
@@ -108,41 +98,32 @@ export default function BoardOtApprovalPage() {
     <div style={{ minHeight: "100vh", background: colors.page, padding: 24 }}>
       {contextHolder}
       <Space direction="vertical" size={16} style={{ width: "100%" }}>
-        <Card style={{ borderRadius: 8, borderColor: colors.border, background: colors.card }}>
-          <Row justify="space-between" align="middle" gutter={[16, 16]}>
-            <Col>
-              <Space size={14}>
-                <div style={{ width: 48, height: 48, borderRadius: 8, display: "grid", placeItems: "center", background: "#2563eb", color: "#fff", fontSize: 22 }}>
-                  <ClockCircleOutlined />
-                </div>
-                <Space direction="vertical" size={2}>
-                  <Title level={3} style={{ margin: 0, color: colors.text }}>Duyệt OT trưởng phòng</Title>
-                  <Text style={{ color: colors.sub }}>Ban giám đốc xem và xử lý các đơn tăng ca được route lên cấp GIAM_DOC.</Text>
-                </Space>
-              </Space>
-            </Col>
-            <Col>
-              <Space wrap>
-                <DatePicker
-                  picker="month"
-                  value={dayjs(`${filters.nam}-${String(filters.thang).padStart(2, "0")}-01`)}
-                  format="MM/YYYY"
-                  onChange={(value) => value && setFilters((prev) => ({ ...prev, thang: value.month() + 1, nam: value.year() }))}
-                />
-                <Button icon={<ReloadOutlined />} loading={loading} onClick={fetchData}>Tải lại</Button>
-              </Space>
-            </Col>
-          </Row>
-        </Card>
+        <PageHeader
+          isDark={isDark}
+          icon={<ClockCircleOutlined />}
+          title="Duyệt OT trưởng phòng"
+          subtitle="Ban giám đốc xem và xử lý các đơn tăng ca được route lên cấp GIAM_DOC."
+          extra={
+            <Space wrap>
+              <DatePicker
+                picker="month"
+                value={dayjs(`${filters.nam}-${String(filters.thang).padStart(2, "0")}-01`)}
+                format="MM/YYYY"
+                onChange={(value) => value && setFilters((prev) => ({ ...prev, thang: value.month() + 1, nam: value.year() }))}
+              />
+              <Button icon={<ReloadOutlined />} loading={loading} onClick={fetchData}>Tải lại</Button>
+            </Space>
+          }
+        />
 
         <Row gutter={[16, 16]}>
-          <Col xs={12} lg={6}><Card style={{ borderRadius: 8 }}><Statistic title="Tổng đơn" value={stats.total} /></Card></Col>
-          <Col xs={12} lg={6}><Card style={{ borderRadius: 8 }}><Statistic title="Chờ duyệt" value={stats.pending} valueStyle={{ color: "#d97706" }} /></Card></Col>
-          <Col xs={12} lg={6}><Card style={{ borderRadius: 8 }}><Statistic title="Đã duyệt" value={stats.approved} valueStyle={{ color: "#16a34a" }} /></Card></Col>
-          <Col xs={12} lg={6}><Card style={{ borderRadius: 8 }}><Statistic title="Giờ OT đã duyệt" value={stats.hours} suffix="h" /></Card></Col>
+          <Col xs={12} lg={6}><StatTile isDark={isDark} color="#2563eb" icon={<CheckSquareOutlined />} title="Tổng đơn" value={stats.total} /></Col>
+          <Col xs={12} lg={6}><StatTile isDark={isDark} color="#d97706" icon={<ClockCircleOutlined />} title="Chờ duyệt" value={stats.pending} /></Col>
+          <Col xs={12} lg={6}><StatTile isDark={isDark} color="#16a34a" icon={<CheckCircleOutlined />} title="Đã duyệt" value={stats.approved} /></Col>
+          <Col xs={12} lg={6}><StatTile isDark={isDark} color="#7c3aed" icon={<ClockCircleOutlined />} title="Giờ OT đã duyệt" value={stats.hours} suffix="h" /></Col>
         </Row>
 
-        <Card style={{ borderRadius: 8, borderColor: colors.border, background: colors.card }}>
+        <Card style={{ borderRadius: 18, borderColor: colors.border, background: colors.card }}>
           <Row gutter={[12, 12]} justify="space-between" align="middle" style={{ marginBottom: 14 }}>
             <Col>
               <Space wrap>
@@ -177,7 +158,7 @@ export default function BoardOtApprovalPage() {
             dataSource={filteredItems}
             scroll={{ x: 1120 }}
             pagination={{ pageSize: 10 }}
-            locale={{ emptyText: <Empty description={`Không có đơn OT trưởng phòng ${monthLabel(filters)}`} /> }}
+            locale={{ emptyText: <EmptyState message={`Không có đơn OT trưởng phòng ${monthLabel(filters)}`} /> }}
             columns={[
               {
                 title: "Trưởng phòng",
@@ -195,7 +176,7 @@ export default function BoardOtApprovalPage() {
               { title: "Kết thúc", dataIndex: "gio_ket_thuc", align: "center", width: 90, render: fmtTime },
               { title: "Giờ đăng ký", dataIndex: "so_gio_dang_ky", align: "center", width: 110, render: (value) => `${value || 0}h` },
               { title: "Lý do", dataIndex: "ly_do", ellipsis: true },
-              { title: "Trạng thái", dataIndex: "trang_thai", width: 120, render: (value) => <Tag color={statusColor[value]}>{statusText[value] || value}</Tag> },
+              { title: "Trạng thái", dataIndex: "trang_thai", width: 130, render: (value) => <AttendanceStatusBadge kind="don-ot" value={value} /> },
               { title: "Phản hồi", dataIndex: "phan_hoi", ellipsis: true, render: (value) => value || "--" },
               {
                 title: "Thao tác",
@@ -224,7 +205,7 @@ export default function BoardOtApprovalPage() {
               <Descriptions.Item label="Số giờ">{selected.so_gio_dang_ky || 0} giờ</Descriptions.Item>
               <Descriptions.Item label="Cấp duyệt">{selected.cap_duyet || "GIAM_DOC"}</Descriptions.Item>
               <Descriptions.Item label="Lý do">{selected.ly_do || "--"}</Descriptions.Item>
-              <Descriptions.Item label="Trạng thái"><Tag color={statusColor[selected.trang_thai]}>{statusText[selected.trang_thai] || selected.trang_thai}</Tag></Descriptions.Item>
+              <Descriptions.Item label="Trạng thái"><AttendanceStatusBadge kind="don-ot" value={selected.trang_thai} /></Descriptions.Item>
               <Descriptions.Item label="Phản hồi">{selected.phan_hoi || "--"}</Descriptions.Item>
             </Descriptions>
             <Space style={{ width: "100%", justifyContent: "flex-end" }}>

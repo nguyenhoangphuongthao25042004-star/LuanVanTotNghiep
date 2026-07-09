@@ -13,7 +13,6 @@ import {
   Row,
   Select,
   Space,
-  Statistic,
   Table,
   Tabs,
   Tag,
@@ -35,8 +34,11 @@ import {
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { IncomeSummaryAPI } from "../../services/api.tonghopthunhap";
+import { useTheme } from "../../context/giaodiencontext";
+import PageHeader from "../../components/common/PageHeader";
+import StatTile from "../../components/common/StatTile";
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 const { TextArea } = Input;
 
 const unwrap = (response: any) => response?.data?.data ?? response?.data ?? response;
@@ -71,6 +73,12 @@ const statusColor: Record<string, string> = {
 };
 
 export default function EmployeeAllowanceHistoryPage() {
+  const { isDark } = useTheme();
+  const colors = {
+    page: isDark ? "#0f172a" : "#f5f7fb",
+    card: isDark ? "#1e293b" : "#ffffff",
+    border: isDark ? "#334155" : "#e5e7eb",
+  };
   const [month, setMonth] = useState(dayjs());
   const [periods, setPeriods] = useState<any[]>([]);
   const [selected, setSelected] = useState<any>(null);
@@ -170,24 +178,21 @@ export default function EmployeeAllowanceHistoryPage() {
   );
 
   return (
-    <div style={{ padding: 24, background: "#f5f7fb", minHeight: "100vh" }}>
-      <Card style={{ borderRadius: 8, marginBottom: 16 }}>
-        <Row justify="space-between" align="middle" gutter={[16, 16]}>
-          <Col>
-            <Title level={4} style={{ margin: 0 }}>
-              <GiftOutlined style={{ color: "#1890ff", marginRight: 8 }} />
-              Thưởng / Phạt / Phụ cấp của tôi
-            </Title>
-            <Text type="secondary">Nhân viên chỉ xem khoản của mình sau khi HR gửi công khai và phản hồi trực tiếp cho HR.</Text>
-          </Col>
-          <Col>
+    <div style={{ padding: 24, background: colors.page, minHeight: "100vh" }}>
+      <div style={{ marginBottom: 16 }}>
+        <PageHeader
+          isDark={isDark}
+          icon={<GiftOutlined />}
+          title="Thưởng / Phạt / Phụ cấp của tôi"
+          subtitle="Nhân viên chỉ xem khoản của mình sau khi HR gửi công khai và phản hồi trực tiếp cho HR."
+          extra={
             <Space>
               <DatePicker picker="month" value={month} format="MM/YYYY" onChange={(value) => value && setMonth(value)} />
               <Button icon={<ReloadOutlined />} onClick={loadPeriods} loading={loading}>Làm mới</Button>
             </Space>
-          </Col>
-        </Row>
-      </Card>
+          }
+        />
+      </div>
 
       <Alert
         type={isLocked ? "success" : "info"}
@@ -197,13 +202,13 @@ export default function EmployeeAllowanceHistoryPage() {
       />
 
       <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
-        <Col xs={24} md={6}><Card><Statistic title="Thưởng" value={summary.bonus} formatter={money} prefix={<RiseOutlined />} valueStyle={{ color: "#52c41a" }} /></Card></Col>
-        <Col xs={24} md={6}><Card><Statistic title="Phạt" value={summary.penalty} formatter={money} prefix={<FallOutlined />} valueStyle={{ color: "#ff4d4f" }} /></Card></Col>
-        <Col xs={24} md={6}><Card><Statistic title="Phụ cấp" value={summary.allowance} formatter={money} prefix={<WalletOutlined />} valueStyle={{ color: "#1890ff" }} /></Card></Col>
-        <Col xs={24} md={6}><Card><Statistic title="Tổng cộng" value={summary.bonus + summary.allowance - summary.penalty} formatter={money} prefix={<CheckCircleOutlined />} /></Card></Col>
+        <Col xs={24} md={6}><StatTile isDark={isDark} color="#16a34a" icon={<RiseOutlined />} title="Thưởng" value={summary.bonus} formatter={money} /></Col>
+        <Col xs={24} md={6}><StatTile isDark={isDark} color="#dc2626" icon={<FallOutlined />} title="Phạt" value={summary.penalty} formatter={money} /></Col>
+        <Col xs={24} md={6}><StatTile isDark={isDark} color="#2563eb" icon={<WalletOutlined />} title="Phụ cấp" value={summary.allowance} formatter={money} /></Col>
+        <Col xs={24} md={6}><StatTile isDark={isDark} color="#7c3aed" icon={<CheckCircleOutlined />} title="Tổng cộng" value={summary.bonus + summary.allowance - summary.penalty} formatter={money} /></Col>
       </Row>
 
-      <Card style={{ borderRadius: 8 }} title={<Space><CalendarOutlined /> Danh sách tháng</Space>}>
+      <Card style={{ borderRadius: 18, border: `1px solid ${colors.border}`, background: colors.card }} title={<Space><CalendarOutlined /> Danh sách tháng</Space>}>
         <Table
           rowKey={(record) => record.id_tong_hop || record.id}
           loading={loading}

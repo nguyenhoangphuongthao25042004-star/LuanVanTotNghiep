@@ -25,4 +25,9 @@ const DeletePBan = async (id: string) => {
     return response;
 }
 
-export { GetDataPBan, GetDetailPBan , createPBan, UpdatePBan, DeletePBan }
+const GetEmployeesByDeptId = async (id: string) => {
+    const data = await API.get(`/phong-ban/${id}/nhan-vien`);
+    return data;
+}
+
+export { GetDataPBan, GetDetailPBan , createPBan, UpdatePBan, DeletePBan, GetEmployeesByDeptId }

@@ -1,0 +1,9 @@
+{
+  "name": "luan-van-tot-nghiep-demo",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "demo:reset": "npm --prefix BE_Luong run demo:reset",
+    "demo:auto": "npm --prefix FE_Luong run demo:auto"
+  }
+}

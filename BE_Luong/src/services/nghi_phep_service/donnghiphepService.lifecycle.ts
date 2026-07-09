@@ -4,15 +4,13 @@ import { donnghiphepRepository } from "../../repositories/nghi_phep_repo/donnghi
 import { donnghiphepValidation } from "../../validations/nghi_phep_valida/donnghiphepValidation";
 import { getTodayDate } from "../../utils/ngaythang";
 import { chamcongPeriodGuard } from "../chamcongPeriodGuard";
-
-const normalizeRole = (value: any) =>
-  String(value || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "D")
-    .trim()
-    .toLowerCase();
+import { chamcongRepository } from "../../repositories/chamcongRepository";
+import { chamcongService } from "../chamcongService";
+import { normalizeRole } from "../../utils/vaiTro";
+import {
+  assertManagementScope,
+  isPrivilegedApprover,
+} from "./donnghiphepService.permissions";
 
 const isManagerLeaveRequester = (don: any) => {
   const role = normalizeRole(don?.nhan_vien?.tai_khoan?.vai_tro?.ten_vai_tro);
@@ -20,25 +18,57 @@ const isManagerLeaveRequester = (don: any) => {
   return role.includes("truong phong") || role.includes("manager") || position.includes("truong phong");
 };
 
-const isDirectorApprover = (user: any = {}) => {
-  const role = normalizeRole(user.role);
-  return role.includes("giam doc") || role.includes("director") || role.includes("board") || role.includes("admin");
-};
-
+/** Neu nguoi xin nghi la truong phong, chi HR/Admin/Giam doc moi duoc duyet buoc 1 (khong the la truong phong khac). */
 const assertLeaveApprover = (don: any, user: any = {}) => {
-  if (isManagerLeaveRequester(don) && !isDirectorApprover(user)) {
+  if (isManagerLeaveRequester(don) && !isPrivilegedApprover(user)) {
     throw new Error("TRUONG_PHONG_NGHI_PHEP_CAN_GIAM_DOC_DUYET");
   }
 };
 
-/** Approve: tạo nv_doi_tuong (cho event-based) hoặc trừ han_muc (cho quota-based) */
+/** Tinh lai cham cong ngay lap tuc cho cac ky cong OPEN bi anh huong boi khoang ngay nghi da duyet. */
+const recomputeAttendanceForRange = async (tuNgay: Date, denNgay: Date) => {
+  const months = chamcongPeriodGuard.monthKeysBetween(new Date(tuNgay), new Date(denNgay));
+  for (const { thang, nam } of months) {
+    const idKyCong = `${nam}-${String(thang).padStart(2, "0")}`;
+    const kyCong = await chamcongRepository.getKyCongById(idKyCong);
+    if (kyCong?.trang_thai === "OPEN") {
+      await chamcongService.xuLyNgayCong(idKyCong);
+      await chamcongService.sinhBangCongThang(idKyCong, "DRAFT");
+    }
+  }
+};
+
+/**
+ * Two-step approval:
+ *   CHO_DUYET (cho truong phong) -> CHO_HR_DUYET (cho HR) -> DA_DUYET (final).
+ * Chi khi HR duyet buoc cuoi (CHO_HR_DUYET -> DA_DUYET) moi:
+ *   - Tru han_muc / tao nv_doi_tuong
+ *   - Tinh lai cham cong ngay lap tuc
+ */
 export const approveDonNghiPhep = async (id: string, body: any, user: any = {}) => {
   donnghiphepValidation.validateApproveDonNghiPhep(body);
   const don = await donnghiphepRepository.getDetailDonNghiPhep(id);
   if (!don) throw new Error("NOT_FOUND");
-  if (don.trang_thai !== "CHO_DUYET") throw new Error("DON_KHONG_CHO_DUYET");
+  if (!["CHO_DUYET", "CHO_HR_DUYET"].includes(don.trang_thai)) {
+    throw new Error("DON_KHONG_CHO_DUYET");
+  }
   await chamcongPeriodGuard.assertDateRangeNotClosed(don.tu_ngay, don.den_ngay);
-  assertLeaveApprover(don, user);
+
+  if (don.trang_thai === "CHO_DUYET") {
+    // Buoc 1: Truong phong duyet (hoac HR/Admin/Giam doc duyet thay khi khong co truong phong)
+    assertLeaveApprover(don, user);
+    await assertManagementScope(don, user);
+    const result = await donnghiphepRepository.approveByManager(id, {
+      trang_thai: "CHO_HR_DUYET",
+      cccd_quan_ly_duyet: user.cccd || body.nguoi_duyet || null,
+      ngay_quan_ly_duyet: getTodayDate(),
+      ghi_chu_quan_ly_duyet: body.ghi_chu_duyet || null,
+    });
+    return donnghiphepMapper.toDetailResponse(result);
+  }
+
+  // Buoc 2: HR duyet cuoi cung
+  if (!isPrivilegedApprover(user)) throw new Error("CHI_HR_MOI_DUOC_DUYET_CUOI_CUNG");
 
   const soNgayDuyet = Number(don.so_ngay_yeu_cau);
   const updateData = {
@@ -64,6 +94,8 @@ export const approveDonNghiPhep = async (id: string, body: any, user: any = {}) 
       ghi_chu: body.ghi_chu_duyet || don.ly_do || null,
       trang_thai: "HIEU_LUC",
     };
+  } else if (don.loai_nghi_phep?.huong_luong === false) {
+    // Nghi khong luong: khong co han muc ca nhan, khong tru quota.
   } else {
     const nam = dayjs(don.tu_ngay).year();
     const hanMuc = don.id_han_muc
@@ -82,6 +114,9 @@ export const approveDonNghiPhep = async (id: string, body: any, user: any = {}) 
     updateHanMuc,
     createNvDoiTuong,
   );
+
+  await recomputeAttendanceForRange(don.tu_ngay, don.den_ngay);
+
   return donnghiphepMapper.toDetailResponse(result);
 };
 
@@ -89,9 +124,19 @@ export const rejectDonNghiPhep = async (id: string, body: any, user: any = {}) =
   donnghiphepValidation.validateRejectDonNghiPhep(body);
   const don = await donnghiphepRepository.getDetailDonNghiPhep(id);
   if (!don) throw new Error("NOT_FOUND");
-  if (don.trang_thai !== "CHO_DUYET") throw new Error("DON_KHONG_CHO_DUYET");
+  if (!["CHO_DUYET", "CHO_HR_DUYET"].includes(don.trang_thai)) {
+    throw new Error("DON_KHONG_CHO_DUYET");
+  }
   await chamcongPeriodGuard.assertDateRangeNotClosed(don.tu_ngay, don.den_ngay);
-  assertLeaveApprover(don, user);
+
+  if (don.trang_thai === "CHO_DUYET") {
+    assertLeaveApprover(don, user);
+    await assertManagementScope(don, user);
+  } else if (!isPrivilegedApprover(user)) {
+    // Da qua buoc truong phong — chi HR/Admin/Giam doc duoc tu choi o buoc nay
+    throw new Error("CHI_HR_MOI_DUOC_DUYET_CUOI_CUNG");
+  }
+
   const result = await donnghiphepRepository.rejectDonNghiPhep(id, {
     trang_thai: "TU_CHOI",
     nguoi_duyet: body.nguoi_duyet || null,
@@ -104,7 +149,9 @@ export const rejectDonNghiPhep = async (id: string, body: any, user: any = {}) =
 export const cancelDonNghiPhep = async (id: string) => {
   const don = await donnghiphepRepository.getDetailDonNghiPhep(id);
   if (!don) throw new Error("NOT_FOUND");
-  if (don.trang_thai !== "CHO_DUYET") throw new Error("ONLY_PENDING_CAN_CANCEL");
+  if (!["CHO_DUYET", "CHO_HR_DUYET"].includes(don.trang_thai)) {
+    throw new Error("ONLY_PENDING_CAN_CANCEL");
+  }
   const result = await donnghiphepRepository.cancelDonNghiPhep(id);
   return donnghiphepMapper.toResponse(result);
 };
@@ -113,7 +160,9 @@ export const cancelMyDonNghiPhep = async (id: string, user: any = {}) => {
   if (!user.cccd) throw new Error("UNAUTHENTICATED");
   const don = await donnghiphepRepository.getDetailDonNghiPhep(id);
   if (!don || don.cccd_nv !== user.cccd) throw new Error("NOT_FOUND");
-  if (don.trang_thai !== "CHO_DUYET") throw new Error("ONLY_PENDING_CAN_CANCEL");
+  if (!["CHO_DUYET", "CHO_HR_DUYET"].includes(don.trang_thai)) {
+    throw new Error("ONLY_PENDING_CAN_CANCEL");
+  }
   const result = await donnghiphepRepository.cancelDonNghiPhep(id);
   return donnghiphepMapper.toResponse(result);
 };

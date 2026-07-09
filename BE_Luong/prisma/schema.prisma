@@ -7,13 +7,6 @@ datasource db {
   provider = "postgresql"
 }
 
-enum TrangThaiPhieuDanhGiaP2 {
-  DRAFT
-  SUBMITTED
-  APPROVED
-  REJECTED
-}
-
 enum TrangThaiGanKpiP3 {
   DRAFT
   PUBLICIZED
@@ -26,24 +19,33 @@ enum TrangThaiGanKpiP3 {
   LOCKED
 }
 
-enum TrangThaiBangChamCong {
+enum TrangThaiKyDanhGiaNangLuc {
   DRAFT
-  SENT
-  MANAGER_LOCKED
-  HR_LOCKED
-}
-
-enum TrangThaiChiTietChamCong {
-  PENDING
-  EMPLOYEE_CONFIRMED
-  DISPUTED
-  MANAGER_CONFIRMED
-  HR_LOCKED
-}
-
-enum TrangThaiPhanAnhChamCong {
+  EMPLOYEE_LIST_CREATED
+  FORM_GENERATED
   OPEN
-  RESOLVED
+  CLOSED
+  LOCKED
+  CANCELLED
+}
+
+enum TrangThaiPhieuDanhGiaNangLuc {
+  WAITING_EMPLOYEE
+  WAITING_MANAGER
+  WAITING_CALCULATION
+  PUBLISHED
+  REOPENED
+  LOCKED
+}
+
+enum TrangThaiNhanVienDanhGiaNangLuc {
+  VALID
+  INVALID
+}
+
+enum TrangThaiPhanHoiDanhGiaNangLuc {
+  OPEN
+  ACCEPTED
   REJECTED
 }
 
@@ -60,21 +62,21 @@ model chuc_vu {
   cau_hinh_luong_p1_chuc_vu cau_hinh_luong_p1_chuc_vu[]
   quyet_dinh_nhan_su        quyet_dinh_nhan_su[]
   phu_cap                   phu_cap[]
-  cau_hinh_tieu_chi_chuc_vu cau_hinh_tieu_chi_chuc_vu[]
+  ky_danh_gia_nang_luc_cv   ky_danh_gia_nang_luc_cv[]
+  khung_nang_luc            khung_nang_luc[]
 
   @@index([id_nhom_chuc_danh])
 }
 
 model nhom_chuc_danh {
-  id_nhom_chuc_danh                String                             @id @db.VarChar(10)
-  ten_nhom                         String                             @unique @db.VarChar(100)
-  luong_p3_toi_da                  Decimal                            @default(0) @db.Decimal(15, 2)
-  mo_ta                            String?                            @db.Text
-  created_at                       DateTime                           @default(now())
-  updated_at                       DateTime                           @default(now()) @updatedAt
-  chuc_vu                          chuc_vu[]
-  cau_hinh_tieu_chi_nhom_chuc_danh cau_hinh_tieu_chi_nhom_chuc_danh[]
-  gan_kpi_p3                       gan_kpi_p3[]
+  id_nhom_chuc_danh String       @id @db.VarChar(10)
+  ten_nhom          String       @unique @db.VarChar(100)
+  luong_p3_toi_da   Decimal      @default(0) @db.Decimal(15, 2)
+  mo_ta             String?      @db.Text
+  created_at        DateTime     @default(now())
+  updated_at        DateTime     @default(now()) @updatedAt
+  chuc_vu           chuc_vu[]
+  gan_kpi_p3        gan_kpi_p3[]
 }
 
 model cau_hinh_he_so_p3 {
@@ -185,111 +187,171 @@ model chi_tiet_gan_kpi_p3 {
 
 model danh_muc_tieu_chi {
   id                               String                             @id @db.VarChar(10)
-  id_nhom_danh_gia_p2              String?                            @db.VarChar(10)
   ten_tieu_chi                     String                             @unique @db.VarChar(150)
   mo_ta                            String?                            @db.Text
   created_at                       DateTime                           @default(now())
   updated_at                       DateTime                           @default(now()) @updatedAt
-  nhom_danh_gia_p2                 nhom_danh_gia_p2?                  @relation(fields: [id_nhom_danh_gia_p2], references: [id])
-  cau_hinh_tieu_chi_chuc_vu        cau_hinh_tieu_chi_chuc_vu[]
-  cau_hinh_tieu_chi_nhom_chuc_danh cau_hinh_tieu_chi_nhom_chuc_danh[]
-  chi_tiet_danh_gia_p2             chi_tiet_danh_gia_p2[]
-
-  @@index([id_nhom_danh_gia_p2])
+  chi_tiet_khung_nang_luc          chi_tiet_khung_nang_luc[]
+  chi_tiet_phieu_danh_gia_nang_luc chi_tiet_phieu_danh_gia_nang_luc[]
 }
 
-model nhom_danh_gia_p2 {
-  id                String              @id @db.VarChar(10)
-  ten_nhom          String              @unique @db.VarChar(100)
-  mo_ta             String?             @db.Text
-  trong_so          Decimal?            @db.Decimal(5, 2)
-  created_at        DateTime            @default(now())
-  updated_at        DateTime            @default(now()) @updatedAt
-  danh_muc_tieu_chi danh_muc_tieu_chi[]
+model khung_nang_luc {
+  id         String                    @id @db.VarChar(15)
+  id_pb      String                    @db.VarChar(5)
+  id_chuc_vu String                    @db.VarChar(5)
+  trang_thai String                    @default("hoat_dong") @db.VarChar(20)
+  created_at DateTime                  @default(now())
+  updated_at DateTime                  @default(now()) @updatedAt
+  phong_ban  phong_ban                 @relation(fields: [id_pb], references: [id_pb])
+  chuc_vu    chuc_vu                   @relation(fields: [id_chuc_vu], references: [id_chuc_vu])
+  chi_tiet   chi_tiet_khung_nang_luc[]
+
+  @@unique([id_pb, id_chuc_vu])
+  @@index([id_chuc_vu])
 }
 
-model cau_hinh_tieu_chi_chuc_vu {
-  id          String            @id @db.VarChar(10)
-  id_chuc_vu  String            @db.VarChar(5)
+model chi_tiet_khung_nang_luc {
+  id          String            @id @db.VarChar(20)
+  id_khung    String            @db.VarChar(15)
   id_tieu_chi String            @db.VarChar(10)
   trong_so    Decimal           @db.Decimal(5, 2)
   created_at  DateTime          @default(now())
   updated_at  DateTime          @default(now()) @updatedAt
-  chuc_vu     chuc_vu           @relation(fields: [id_chuc_vu], references: [id_chuc_vu])
+  khung       khung_nang_luc    @relation(fields: [id_khung], references: [id])
   tieu_chi    danh_muc_tieu_chi @relation(fields: [id_tieu_chi], references: [id])
 
-  @@unique([id_chuc_vu, id_tieu_chi])
+  @@unique([id_khung, id_tieu_chi])
   @@index([id_tieu_chi])
 }
 
-model cau_hinh_tieu_chi_nhom_chuc_danh {
-  id                String            @id @db.VarChar(20)
-  id_nhom_chuc_danh String            @db.VarChar(10)
-  id_tieu_chi       String            @db.VarChar(10)
-  trong_so          Decimal           @db.Decimal(5, 2)
-  created_at        DateTime          @default(now())
-  updated_at        DateTime          @default(now()) @updatedAt
-  nhom_chuc_danh    nhom_chuc_danh    @relation(fields: [id_nhom_chuc_danh], references: [id_nhom_chuc_danh])
-  tieu_chi          danh_muc_tieu_chi @relation(fields: [id_tieu_chi], references: [id])
+model ky_danh_gia_nang_luc {
+  id                       String                           @id @db.VarChar(20)
+  ma_ky                    String                           @unique @db.VarChar(30)
+  ten_ky                   String                           @db.VarChar(150)
+  loai_ky                  String                           @db.VarChar(20)
+  ngay_bat_dau             DateTime                         @db.Date
+  ngay_ket_thuc            DateTime                         @db.Date
+  yeu_cau_nhan_xet_quan_ly Boolean                          @default(false)
+  loai_hop_dong            String?                          @db.VarChar(50)
+  trang_thai               TrangThaiKyDanhGiaNangLuc        @default(DRAFT)
+  cccd_nguoi_tao           String?                          @db.Char(12)
+  created_at               DateTime                         @default(now())
+  updated_at               DateTime                         @default(now()) @updatedAt
+  pham_vi_phong_ban ky_danh_gia_nang_luc_pb[]
+  pham_vi_chuc_vu   ky_danh_gia_nang_luc_cv[]
+  danh_sach_nv      danh_sach_nv_danh_gia_nang_luc[]
+  phieu             phieu_danh_gia_nang_luc[]
 
-  @@unique([id_nhom_chuc_danh, id_tieu_chi])
-  @@index([id_tieu_chi])
+  @@index([trang_thai])
+  @@index([ngay_bat_dau, ngay_ket_thuc])
 }
 
-model phieu_danh_gia_p2 {
-  id                       String                  @id @db.VarChar(10)
-  cccd_nv                  String                  @db.Char(12)
-  cccd_manager             String                  @db.Char(12)
-  ky_danh_gia              String                  @db.VarChar(20)
-  tong_diem_nang_luc       Decimal?                @db.Decimal(5, 2)
-  ty_le_nang_luc           Decimal?                @db.Decimal(5, 2)
-  luong_p1_snapshot        Decimal?                @db.Decimal(15, 2)
-  luong_p2_toi_da_snapshot Decimal?                @db.Decimal(15, 2)
-  luong_p2_thuc_nhan       Decimal?                @db.Decimal(15, 2)
-  trang_thai               TrangThaiPhieuDanhGiaP2 @default(DRAFT)
-  created_at               DateTime                @default(now())
-  updated_at               DateTime                @default(now()) @updatedAt
-  nhan_vien                nhan_vien               @relation("NhanVienPhieuDanhGiaP2", fields: [cccd_nv], references: [cccd])
-  manager                  nhan_vien               @relation("ManagerPhieuDanhGiaP2", fields: [cccd_manager], references: [cccd])
-  chi_tiet_danh_gia_p2     chi_tiet_danh_gia_p2[]
+model ky_danh_gia_nang_luc_pb {
+  id_ky String               @db.VarChar(20)
+  id_pb String               @db.VarChar(5)
+  ky    ky_danh_gia_nang_luc @relation(fields: [id_ky], references: [id])
+  pb    phong_ban            @relation(fields: [id_pb], references: [id_pb])
 
-  @@unique([cccd_nv, ky_danh_gia])
+  @@id([id_ky, id_pb])
+  @@index([id_pb])
+}
+
+model ky_danh_gia_nang_luc_cv {
+  id_ky      String               @db.VarChar(20)
+  id_chuc_vu String               @db.VarChar(5)
+  ky         ky_danh_gia_nang_luc @relation(fields: [id_ky], references: [id])
+  chuc_vu    chuc_vu              @relation(fields: [id_chuc_vu], references: [id_chuc_vu])
+
+  @@id([id_ky, id_chuc_vu])
+  @@index([id_chuc_vu])
+}
+
+model danh_sach_nv_danh_gia_nang_luc {
+  id                    String                          @id @db.VarChar(25)
+  id_ky                 String                          @db.VarChar(20)
+  cccd_nv               String                          @db.Char(12)
+  id_pb_snapshot        String?                         @db.VarChar(5)
+  id_chuc_vu_snapshot   String?                         @db.VarChar(5)
+  chuc_danh_snapshot    String?                         @db.VarChar(100)
+  cccd_manager_snapshot String?                         @db.Char(12)
+  trang_thai            TrangThaiNhanVienDanhGiaNangLuc @default(VALID)
+  created_at            DateTime                        @default(now())
+  ky                    ky_danh_gia_nang_luc            @relation(fields: [id_ky], references: [id])
+  nhan_vien             nhan_vien                       @relation("NhanVienDanhSachDanhGiaNangLuc", fields: [cccd_nv], references: [cccd])
+
+  @@unique([id_ky, cccd_nv])
+  @@index([trang_thai])
+}
+
+model phieu_danh_gia_nang_luc {
+  id                       String                             @id @db.VarChar(20)
+  id_ky                    String                             @db.VarChar(20)
+  cccd_nv                  String                             @db.Char(12)
+  cccd_manager             String                             @db.Char(12)
+  diem_cuoi_cung           Decimal?                           @db.Decimal(5, 2)
+  xep_loai                 String?                            @db.VarChar(30)
+  luong_p1_snapshot        Decimal?                           @db.Decimal(15, 2)
+  luong_p2_toi_da_snapshot Decimal?                           @db.Decimal(15, 2)
+  luong_p2_thuc_nhan       Decimal?                           @db.Decimal(15, 2)
+  trang_thai               TrangThaiPhieuDanhGiaNangLuc       @default(WAITING_EMPLOYEE)
+  reopen_count             Int                                @default(0)
+  employee_submitted_at    DateTime?
+  manager_submitted_at     DateTime?
+  calculated_at            DateTime?
+  published_at             DateTime?
+  reopened_at              DateTime?
+  locked_at                DateTime?
+  created_at               DateTime                           @default(now())
+  updated_at               DateTime                           @default(now()) @updatedAt
+  ky                       ky_danh_gia_nang_luc               @relation(fields: [id_ky], references: [id])
+  nhan_vien                nhan_vien                          @relation("NhanVienPhieuDanhGiaNangLuc", fields: [cccd_nv], references: [cccd])
+  manager                  nhan_vien                          @relation("ManagerPhieuDanhGiaNangLuc", fields: [cccd_manager], references: [cccd])
+  chi_tiet                 chi_tiet_phieu_danh_gia_nang_luc[]
+  phan_hoi                 phan_hoi_danh_gia_nang_luc[]
+
+  @@unique([id_ky, cccd_nv])
   @@index([cccd_manager])
-  @@index([ky_danh_gia])
   @@index([trang_thai])
 }
 
-model ky_danh_gia_p2 {
-  id             String   @id @db.VarChar(20)
-  ten_ky         String   @db.VarChar(150)
-  ngay_bat_dau   DateTime @db.Date
-  ngay_ket_thuc  DateTime @db.Date
-  mo_ta          String?  @db.Text
-  trang_thai     String   @default("SAP_DIEN_RA") @db.VarChar(20)
-  cccd_nguoi_tao String?  @db.Char(12)
-  created_at     DateTime @default(now())
-  updated_at     DateTime @default(now()) @updatedAt
-
-  @@index([ngay_bat_dau])
-  @@index([ngay_ket_thuc])
-  @@index([trang_thai])
-}
-
-model chi_tiet_danh_gia_p2 {
-  id                    String             @id @db.VarChar(10)
-  id_phieu              String             @db.VarChar(10)
-  id_tieu_chi           String?            @db.VarChar(10)
-  ten_tieu_chi_snapshot String             @db.VarChar(150)
-  trong_so_snapshot     Decimal            @db.Decimal(5, 2)
-  diem_toi_da_snapshot  Int                @default(10)
-  diem_dat              Int
-  created_at            DateTime           @default(now())
-  updated_at            DateTime           @default(now()) @updatedAt
-  phieu_danh_gia_p2     phieu_danh_gia_p2  @relation(fields: [id_phieu], references: [id])
-  tieu_chi              danh_muc_tieu_chi? @relation(fields: [id_tieu_chi], references: [id])
+model chi_tiet_phieu_danh_gia_nang_luc {
+  id                    String                  @id @db.VarChar(20)
+  id_phieu              String                  @db.VarChar(20)
+  id_tieu_chi           String?                 @db.VarChar(10)
+  ten_tieu_chi_snapshot String                  @db.VarChar(150)
+  trong_so_snapshot     Decimal                 @db.Decimal(5, 2)
+  diem_toi_da_snapshot  Int                     @default(10)
+  diem_tu_danh_gia      Int?
+  nhan_xet_tu_danh_gia  String?                 @db.Text
+  diem_quan_ly          Int?
+  nhan_xet_quan_ly      String?                 @db.Text
+  created_at            DateTime                @default(now())
+  updated_at            DateTime                @default(now()) @updatedAt
+  phieu                 phieu_danh_gia_nang_luc @relation(fields: [id_phieu], references: [id])
+  tieu_chi              danh_muc_tieu_chi?      @relation(fields: [id_tieu_chi], references: [id])
 
   @@index([id_phieu])
   @@index([id_tieu_chi])
+}
+
+model phan_hoi_danh_gia_nang_luc {
+  id               String                         @id @db.VarChar(25)
+  id_phieu         String                         @db.VarChar(20)
+  cccd_nv          String                         @db.Char(12)
+  ly_do            String                         @db.Text
+  attachment       String?                        @db.VarChar(500)
+  trang_thai       TrangThaiPhanHoiDanhGiaNangLuc @default(OPEN)
+  phan_hoi_xu_ly   String?                        @db.Text
+  cccd_nguoi_xu_ly String?                        @db.Char(12)
+  created_at       DateTime                       @default(now())
+  resolved_at      DateTime?
+  phieu            phieu_danh_gia_nang_luc        @relation(fields: [id_phieu], references: [id])
+  nhan_vien        nhan_vien                      @relation("NhanVienPhanHoiDanhGiaNangLuc", fields: [cccd_nv], references: [cccd])
+  nguoi_xu_ly      nhan_vien?                     @relation("NguoiXuLyPhanHoiDanhGiaNangLuc", fields: [cccd_nguoi_xu_ly], references: [cccd])
+
+  @@index([id_phieu])
+  @@index([cccd_nv])
+  @@index([trang_thai])
 }
 
 model cau_hinh_luong {
@@ -342,83 +404,92 @@ model ngan_hang {
 }
 
 model nhan_vien {
-  cccd                              String                         @id @db.Char(12)
-  ho_ten                            String                         @db.VarChar(100)
+  cccd                              String                           @id @db.Char(12)
+  ho_ten                            String                           @db.VarChar(100)
   gioi_tinh                         Boolean?
-  sdt                               String?                        @unique @db.VarChar(15)
-  email                             String?                        @unique @db.VarChar(100)
-  ngay_sinh                         DateTime?                      @db.Date
-  dan_toc                           String?                        @db.VarChar(20)
-  dia_chi                           String?                        @db.VarChar(255)
-  chuyen_nganh                      String?                        @db.VarChar(100)
-  ngay_vao_lam                      DateTime?                      @db.Date
-  ngay_nghi_viec                    DateTime?                      @db.Date
-  trang_thai                        String?                        @db.VarChar(50)
+  sdt                               String?                          @unique @db.VarChar(15)
+  email                             String?                          @unique @db.VarChar(100)
+  ngay_sinh                         DateTime?                        @db.Date
+  dan_toc                           String?                          @db.VarChar(20)
+  dia_chi                           String?                          @db.VarChar(255)
+  chuyen_nganh                      String?                          @db.VarChar(100)
+  ngay_vao_lam                      DateTime?                        @db.Date
+  ngay_nghi_viec                    DateTime?                        @db.Date
+  trang_thai                        String?                          @db.VarChar(50)
   // Luật BHXH 2024 / BLLĐ 2019 — phân tier phép năm, ốm đau
-  loai_cong_viec                    String?                        @default("BINH_THUONG") @db.VarChar(20)
-  so_nam_bhxh                       Decimal?                       @db.Decimal(5, 2)
-  khuyet_tat                        Boolean?                       @default(false)
-  so_bhyt                           String?                        @unique @db.VarChar(20)
-  id_tai_khoan                      Int?                           @unique
-  tai_khoan                         tai_khoan?                     @relation(fields: [id_tai_khoan], references: [id_tai_khoan], onDelete: NoAction, onUpdate: NoAction)
+  loai_cong_viec                    String?                          @default("BINH_THUONG") @db.VarChar(20)
+  so_nam_bhxh                       Decimal?                         @db.Decimal(5, 2)
+  khuyet_tat                        Boolean?                         @default(false)
+  so_bhyt                           String?                          @unique @db.VarChar(20)
+  id_tai_khoan                      Int?                             @unique
+  tai_khoan                         tai_khoan?                       @relation(fields: [id_tai_khoan], references: [id_tai_khoan], onDelete: NoAction, onUpdate: NoAction)
   quyet_dinh_nhan_su                quyet_dinh_nhan_su[]
   tai_khoan_ngan_hang               tai_khoan_ngan_hang[]
   tnhan_nvien                       tnhan_nvien[]
   lich_su_thue_tncn                 lich_su_thue_tncn[]
   quyet_dinh_thuong_phat            quyet_dinh_thuong_phat[]
-  de_xuat_thuong_phat_lap           de_xuat_thuong_phat[]          @relation("TruongPhongLapDeXuatThuongPhat")
-  de_xuat_thuong_phat_hr            de_xuat_thuong_phat[]          @relation("HrXuLyDeXuatThuongPhat")
-  de_xuat_thuong_phat_gd            de_xuat_thuong_phat[]          @relation("GiamDocDuyetDeXuatThuongPhat")
-  chi_tiet_de_xuat_thuong_phat      chi_tiet_de_xuat_thuong_phat[] @relation("NhanVienChiTietDeXuatThuongPhat")
+  de_xuat_thuong_phat_lap           de_xuat_thuong_phat[]            @relation("TruongPhongLapDeXuatThuongPhat")
+  de_xuat_thuong_phat_hr            de_xuat_thuong_phat[]            @relation("HrXuLyDeXuatThuongPhat")
+  de_xuat_thuong_phat_gd            de_xuat_thuong_phat[]            @relation("GiamDocDuyetDeXuatThuongPhat")
+  chi_tiet_de_xuat_thuong_phat      chi_tiet_de_xuat_thuong_phat[]   @relation("NhanVienChiTietDeXuatThuongPhat")
   quyet_dinh_luong                  quyet_dinh_luong[]
   lich_su_bao_hiem_nv               lich_su_bao_hiem_nv[]
   lich_su_khau_tru_khac_nv          lich_su_khau_tru_khac_nv[]
   han_muc_nghi_phep_nv              han_muc_nghi_phep_nv[]
-  nv_doi_tuong                      nv_doi_tuong[]                 @relation("NhanVienDoiTuong")
-  don_nghi_phep                     don_nghi_phep[]                @relation("NhanVienDonNghi")
-  don_nghi_phep_duyet               don_nghi_phep[]                @relation("NguoiDuyetDonNghi")
-  phieu_danh_gia_p2                 phieu_danh_gia_p2[]            @relation("NhanVienPhieuDanhGiaP2")
-  phieu_danh_gia_p2_duyet           phieu_danh_gia_p2[]            @relation("ManagerPhieuDanhGiaP2")
-  gan_kpi_p3                        gan_kpi_p3[]                   @relation("NhanVienGanKpiP3")
-  gan_kpi_p3_giao                   gan_kpi_p3[]                   @relation("TruongPhongGanKpiP3")
-  gan_kpi_p3_duyet                  gan_kpi_p3[]                   @relation("NguoiDuyetGanKpiP3")
-  phan_hoi_kpi_p3                   phan_hoi_kpi_p3[]              @relation("NhanVienPhanHoiKpiP3")
-  phan_hoi_kpi_p3_xu_ly             phan_hoi_kpi_p3[]              @relation("NguoiXuLyPhanHoiKpiP3")
-  ky_cong_tao                       ky_cong[]                      @relation("HrTaoKyCong")
-  ky_cong_chot                      ky_cong[]                      @relation("HrChotKyCong")
-  phan_ca_nhan_vien                 phan_ca_nhan_vien[]            @relation("NhanVienPhanCa")
-  log_cham_cong                     log_cham_cong[]                @relation("NhanVienLogChamCong")
-  ho_so_khuon_mat                   ho_so_khuon_mat?               @relation("NhanVienHoSoKhuonMat")
-  nhat_ky_nhan_dien_khuon_mat       nhat_ky_nhan_dien_khuon_mat[]  @relation("NhanVienNhatKyNhanDienKhuonMat")
-  ngay_cong                         ngay_cong[]                    @relation("NhanVienNgayCong")
-  don_bo_sung_cong                  don_bo_sung_cong[]             @relation("NhanVienDonBoSungCong")
-  don_bo_sung_cong_duyet            don_bo_sung_cong[]             @relation("NguoiDuyetDonBoSungCong")
-  don_ot                            don_ot[]                       @relation("NhanVienDonOt")
-  don_ot_duyet                      don_ot[]                       @relation("NguoiDuyetDonOt")
-  bang_cong_thang                   bang_cong_thang[]              @relation("NhanVienBangCongThang")
-  lich_su_dieu_chinh_cong_nv        lich_su_dieu_chinh_cong[]      @relation("NhanVienLichSuDieuChinhCong")
-  lich_su_dieu_chinh_cong_thuc_hien lich_su_dieu_chinh_cong[]      @relation("NguoiDieuChinhCong")
-  ky_luong_tao                      ky_luong[]                     @relation("HrTaoKyLuong")
-  ky_luong_duyet                    ky_luong[]                     @relation("NguoiDuyetKyLuong")
-  phieu_luong                       phieu_luong[]                  @relation("NhanVienPhieuLuong")
-  tong_hop_thu_nhap_tao             tong_hop_thu_nhap[]            @relation("HrTaoTongHopThuNhap")
+  nv_doi_tuong                      nv_doi_tuong[]                   @relation("NhanVienDoiTuong")
+  don_nghi_phep                     don_nghi_phep[]                  @relation("NhanVienDonNghi")
+  don_nghi_phep_duyet               don_nghi_phep[]                  @relation("NguoiDuyetDonNghi")
+  don_nghi_phep_quan_ly_duyet       don_nghi_phep[]                  @relation("NguoiQuanLyDuyetDonNghi")
+  lich_su_dieu_chinh_han_muc        lich_su_dieu_chinh_han_muc[]     @relation("NhanVienLichSuDieuChinhHanMuc")
+  lich_su_dieu_chinh_han_muc_xu_ly  lich_su_dieu_chinh_han_muc[]     @relation("NguoiDieuChinhHanMuc")
+  gan_kpi_p3                        gan_kpi_p3[]                     @relation("NhanVienGanKpiP3")
+  gan_kpi_p3_giao                   gan_kpi_p3[]                     @relation("TruongPhongGanKpiP3")
+  gan_kpi_p3_duyet                  gan_kpi_p3[]                     @relation("NguoiDuyetGanKpiP3")
+  phan_hoi_kpi_p3                   phan_hoi_kpi_p3[]                @relation("NhanVienPhanHoiKpiP3")
+  phan_hoi_kpi_p3_xu_ly             phan_hoi_kpi_p3[]                @relation("NguoiXuLyPhanHoiKpiP3")
+  ky_cong_tao                       ky_cong[]                        @relation("HrTaoKyCong")
+  ky_cong_chot                      ky_cong[]                        @relation("HrChotKyCong")
+  phan_ca_nhan_vien                 phan_ca_nhan_vien[]              @relation("NhanVienPhanCa")
+  log_cham_cong                     log_cham_cong[]                  @relation("NhanVienLogChamCong")
+  ho_so_khuon_mat                   ho_so_khuon_mat?                 @relation("NhanVienHoSoKhuonMat")
+  nhat_ky_nhan_dien_khuon_mat       nhat_ky_nhan_dien_khuon_mat[]    @relation("NhanVienNhatKyNhanDienKhuonMat")
+  ngay_cong                         ngay_cong[]                      @relation("NhanVienNgayCong")
+  don_bo_sung_cong                  don_bo_sung_cong[]               @relation("NhanVienDonBoSungCong")
+  don_bo_sung_cong_duyet            don_bo_sung_cong[]               @relation("NguoiDuyetDonBoSungCong")
+  don_ot                            don_ot[]                         @relation("NhanVienDonOt")
+  don_ot_duyet                      don_ot[]                         @relation("NguoiDuyetDonOt")
+  bang_cong_thang                   bang_cong_thang[]                @relation("NhanVienBangCongThang")
+  lich_su_dieu_chinh_cong_nv        lich_su_dieu_chinh_cong[]        @relation("NhanVienLichSuDieuChinhCong")
+  lich_su_dieu_chinh_cong_thuc_hien lich_su_dieu_chinh_cong[]        @relation("NguoiDieuChinhCong")
+  ky_luong_tao                      ky_luong[]                       @relation("HrTaoKyLuong")
+  ky_luong_duyet                    ky_luong[]                       @relation("NguoiDuyetKyLuong")
+  phieu_luong                       phieu_luong[]                    @relation("NhanVienPhieuLuong")
+  tong_hop_thu_nhap_tao             tong_hop_thu_nhap[]              @relation("HrTaoTongHopThuNhap")
   chi_tiet_tong_hop_thu_nhap        chi_tiet_tong_hop_thu_nhap[]
-  phan_hoi_thu_nhap                 phan_hoi_thu_nhap[]            @relation("NhanVienPhanHoiThuNhap")
-  phan_hoi_thu_nhap_xu_ly           phan_hoi_thu_nhap[]            @relation("HrXuLyPhanHoiThuNhap")
-  phan_hoi_phieu_luong              phan_hoi_phieu_luong[]         @relation("NhanVienPhanHoiPhieuLuong")
-  phan_hoi_phieu_luong_xu_ly        phan_hoi_phieu_luong[]         @relation("HrXuLyPhanHoiPhieuLuong")
+  phan_hoi_thu_nhap                 phan_hoi_thu_nhap[]              @relation("NhanVienPhanHoiThuNhap")
+  phan_hoi_thu_nhap_xu_ly           phan_hoi_thu_nhap[]              @relation("HrXuLyPhanHoiThuNhap")
+  phan_hoi_phieu_luong              phan_hoi_phieu_luong[]           @relation("NhanVienPhanHoiPhieuLuong")
+  phan_hoi_phieu_luong_xu_ly        phan_hoi_phieu_luong[]           @relation("HrXuLyPhanHoiPhieuLuong")
+  phieu_luong_phien_ban_tao         phieu_luong_phien_ban[]          @relation("NguoiTaoPhienBanLuong")
+  danh_sach_danh_gia_nang_luc       danh_sach_nv_danh_gia_nang_luc[] @relation("NhanVienDanhSachDanhGiaNangLuc")
+  phieu_danh_gia_nang_luc           phieu_danh_gia_nang_luc[]        @relation("NhanVienPhieuDanhGiaNangLuc")
+  phieu_danh_gia_nang_luc_duyet     phieu_danh_gia_nang_luc[]        @relation("ManagerPhieuDanhGiaNangLuc")
+  phan_hoi_danh_gia_nang_luc        phan_hoi_danh_gia_nang_luc[]     @relation("NhanVienPhanHoiDanhGiaNangLuc")
+  phan_hoi_danh_gia_nang_luc_xu_ly  phan_hoi_danh_gia_nang_luc[]     @relation("NguoiXuLyPhanHoiDanhGiaNangLuc")
 }
 
 model phong_ban {
-  id_pb               String                @id @db.VarChar(5)
-  ten_pb              String                @db.VarChar(100)
-  mo_ta               String?               @db.Text
-  ngay_thanh_lap      DateTime?
-  trang_thai          String                @default("hoat_dong") @db.VarChar(20)
-  quyet_dinh_nhan_su  quyet_dinh_nhan_su[]
-  phu_cap             phu_cap[]
-  phan_ca_nhan_vien   phan_ca_nhan_vien[]
-  de_xuat_thuong_phat de_xuat_thuong_phat[]
+  id_pb                   String                    @id @db.VarChar(5)
+  ten_pb                  String                    @db.VarChar(100)
+  mo_ta                   String?                   @db.Text
+  ngay_thanh_lap          DateTime?
+  trang_thai              String                    @default("hoat_dong") @db.VarChar(20)
+  quyet_dinh_nhan_su      quyet_dinh_nhan_su[]
+  phu_cap                 phu_cap[]
+  phan_ca_nhan_vien       phan_ca_nhan_vien[]
+  de_xuat_thuong_phat     de_xuat_thuong_phat[]
+  ky_danh_gia_nang_luc_pb ky_danh_gia_nang_luc_pb[]
+  khung_nang_luc          khung_nang_luc[]
 }
 
 model ky_cong {
@@ -464,6 +535,7 @@ model ca_lam_viec {
   nguong_tinh_mot_cong     Decimal             @default(8) @db.Decimal(5, 2)
   nguong_tinh_nua_cong     Decimal             @default(4) @db.Decimal(5, 2)
   so_phut_cho_phep_di_muon Int                 @default(5)
+  so_phut_cho_phep_ve_som  Int                 @default(5)
   trang_thai               String              @default("HOAT_DONG") @db.VarChar(20)
   ghi_chu                  String?             @db.Text
   created_at               DateTime            @default(now())
@@ -572,6 +644,11 @@ model ngay_cong {
   so_phut_di_muon         Int                       @default(0)
   so_phut_ve_som          Int                       @default(0)
   so_gio_ot_thuc_te       Decimal                   @default(0) @db.Decimal(6, 2)
+  /// Business: phan loai OT trong ngay (NGAY_THUONG/CUOI_TUAN/NGAY_LE) de tinh luong dung
+  /// he so; so_gio_ot_ban_dem la phan gio OT giao voi khung ban dem (cong them, khong loai
+  /// khoi so_gio_ot_thuc_te).
+  loai_ot                 String?                   @db.VarChar(20)
+  so_gio_ot_ban_dem       Decimal                   @default(0) @db.Decimal(6, 2)
   ghi_chu                 String?                   @db.Text
   created_at              DateTime                  @default(now())
   updated_at              DateTime                  @default(now()) @updatedAt
@@ -654,6 +731,10 @@ model don_ot {
   gio_ket_thuc     String     @db.VarChar(5)
   so_gio_dang_ky   Decimal    @default(0) @db.Decimal(6, 2)
   so_gio_thuc_te   Decimal    @default(0) @db.Decimal(6, 2)
+  /// Business: chi con 3 loai OT — NGAY_THUONG / CUOI_TUAN / NGAY_LE. Tu dong phan loai
+  /// theo ngay dang ky (xem cauhinhotResolvers), khong nhap tay. OT ban dem khong phai
+  /// loai rieng — la he so cong them (BAN_DEM trong cau_hinh_ot) khi khung gio giao voi ban dem.
+  loai_ot          String?    @db.VarChar(20)
   ly_do            String?    @db.Text
   trang_thai       String     @default("PENDING") @db.VarChar(20)
   cap_duyet        String     @default("TRUONG_PHONG") @db.VarChar(30)
@@ -684,11 +765,20 @@ model bang_cong_thang {
   so_ngay_nghi_khong_luong   Decimal   @default(0) @db.Decimal(5, 2)
   so_ngay_nghi_om            Decimal   @default(0) @db.Decimal(5, 2)
   so_ngay_nghi_thai_san      Decimal   @default(0) @db.Decimal(5, 2)
+  so_ngay_cong_tac           Decimal   @default(0) @db.Decimal(5, 2)
+  so_ngay_wfh                Decimal   @default(0) @db.Decimal(5, 2)
   so_lan_di_muon             Int       @default(0)
   tong_phut_di_muon          Int       @default(0)
   so_lan_ve_som              Int       @default(0)
   tong_phut_ve_som           Int       @default(0)
   so_gio_ot_thuc_te          Decimal   @default(0) @db.Decimal(6, 2)
+  /// Phan ra theo 3 loai OT (Business) de tinh luong OT dung he so tung loai; tong 3 cot
+  /// nay bang so_gio_ot_thuc_te. Gio OT giao voi khung ban dem (cau_hinh_ot loai BAN_DEM)
+  /// duoc cong them rieng qua so_gio_ot_ban_dem (khong tru vao 3 cot tren).
+  so_gio_ot_ngay_thuong      Decimal   @default(0) @db.Decimal(6, 2)
+  so_gio_ot_cuoi_tuan        Decimal   @default(0) @db.Decimal(6, 2)
+  so_gio_ot_ngay_le          Decimal   @default(0) @db.Decimal(6, 2)
+  so_gio_ot_ban_dem          Decimal   @default(0) @db.Decimal(6, 2)
   trang_thai                 String    @default("DRAFT") @db.VarChar(20)
   xac_nhan_nhan_vien         String    @default("CHO_XAC_NHAN") @db.VarChar(30)
   ngay_xac_nhan_nhan_vien    DateTime?
@@ -715,10 +805,13 @@ model ky_luong {
   nam              Int
   ten_ky_luong     String                 @db.VarChar(150)
   ngay_khoa_luong  DateTime               @db.Date
-  trang_thai       String                 @default("DRAFT") @db.VarChar(20)
+  /// Han chot: nhan vien chi duoc gui yeu cau dieu chinh phieu luong truoc thoi diem nay.
+  han_dieu_chinh   DateTime?              @db.Date
+  trang_thai       String                 @default("DRAFT") @db.VarChar(30)
   ly_do_tu_choi    String?                @db.Text
   cccd_hr_tao      String?                @db.Char(12)
   cccd_nguoi_duyet String?                @db.Char(12)
+  ngay_gui_tam     DateTime?
   ngay_gui_duyet   DateTime?
   ngay_duyet       DateTime?
   ngay_cong_bo     DateTime?
@@ -737,61 +830,97 @@ model ky_luong {
 }
 
 model phieu_luong {
-  id_phieu_luong            String                 @id @db.VarChar(18)
-  id_ky_luong               String                 @db.VarChar(10)
-  cccd_nv                   String                 @db.Char(12)
-  id_pb                     String?                @db.VarChar(5)
-  id_bang_cong_thang        String?                @db.VarChar(18)
-  p1                        Decimal                @default(0) @db.Decimal(15, 2)
-  p2                        Decimal                @default(0) @db.Decimal(15, 2)
-  p3                        Decimal                @default(0) @db.Decimal(15, 2)
-  so_ngay_cong_chuan        Decimal                @default(0) @db.Decimal(5, 2)
-  so_ngay_cong_thuc_te      Decimal                @default(0) @db.Decimal(5, 2)
-  so_ngay_nghi_thai_san     Decimal                @default(0) @db.Decimal(5, 2)
-  so_gio_ot_thuc_te         Decimal                @default(0) @db.Decimal(6, 2)
-  luong_thoi_gian           Decimal                @default(0) @db.Decimal(15, 2)
-  tong_phu_cap              Decimal                @default(0) @db.Decimal(15, 2)
-  phu_cap_chiu_thue         Decimal                @default(0) @db.Decimal(15, 2)
-  phu_cap_khong_chiu_thue   Decimal                @default(0) @db.Decimal(15, 2)
-  phu_cap_tinh_bhxh         Decimal                @default(0) @db.Decimal(15, 2)
-  phu_cap_khong_tinh_bhxh   Decimal                @default(0) @db.Decimal(15, 2)
-  tong_thuong               Decimal                @default(0) @db.Decimal(15, 2)
-  tong_tien_phat            Decimal                @default(0) @db.Decimal(15, 2)
-  tong_tien_ot              Decimal                @default(0) @db.Decimal(15, 2)
-  tien_ot_chiu_thue         Decimal                @default(0) @db.Decimal(15, 2)
-  tong_thu_nhap             Decimal                @default(0) @db.Decimal(15, 2)
-  luong_dong_bao_hiem       Decimal                @default(0) @db.Decimal(15, 2)
-  tong_ty_le_bao_hiem       Decimal                @default(0) @db.Decimal(6, 2)
-  tien_bao_hiem             Decimal                @default(0) @db.Decimal(15, 2)
-  thu_nhap_chiu_thue        Decimal                @default(0) @db.Decimal(15, 2)
-  giam_tru_ban_than         Decimal                @default(0) @db.Decimal(15, 2)
-  so_nguoi_phu_thuoc        Int                    @default(0)
-  giam_tru_nguoi_phu_thuoc  Decimal                @default(0) @db.Decimal(15, 2)
-  tong_giam_tru_gia_canh    Decimal                @default(0) @db.Decimal(15, 2)
-  thu_nhap_tinh_thue        Decimal                @default(0) @db.Decimal(15, 2)
-  thue_tncn                 Decimal                @default(0) @db.Decimal(15, 2)
-  tong_khau_tru             Decimal                @default(0) @db.Decimal(15, 2)
-  dieu_chinh_ky_truoc_tang  Decimal                @default(0) @db.Decimal(15, 2)
-  dieu_chinh_ky_truoc_giam  Decimal                @default(0) @db.Decimal(15, 2)
-  ly_do_dieu_chinh_ky_truoc String?                @db.Text
-  luong_thuc_linh           Decimal                @default(0) @db.Decimal(15, 2)
+  id_phieu_luong            String                  @id @db.VarChar(18)
+  id_ky_luong               String                  @db.VarChar(10)
+  cccd_nv                   String                  @db.Char(12)
+  id_pb                     String?                 @db.VarChar(5)
+  id_bang_cong_thang        String?                 @db.VarChar(18)
+  p1                        Decimal                 @default(0) @db.Decimal(15, 2)
+  p2                        Decimal                 @default(0) @db.Decimal(15, 2)
+  p3                        Decimal                 @default(0) @db.Decimal(15, 2)
+  so_ngay_cong_chuan        Decimal                 @default(0) @db.Decimal(5, 2)
+  so_ngay_cong_thuc_te      Decimal                 @default(0) @db.Decimal(5, 2)
+  so_ngay_nghi_thai_san     Decimal                 @default(0) @db.Decimal(5, 2)
+  so_gio_ot_thuc_te         Decimal                 @default(0) @db.Decimal(6, 2)
+  luong_thoi_gian           Decimal                 @default(0) @db.Decimal(15, 2)
+  tong_phu_cap              Decimal                 @default(0) @db.Decimal(15, 2)
+  phu_cap_chiu_thue         Decimal                 @default(0) @db.Decimal(15, 2)
+  phu_cap_khong_chiu_thue   Decimal                 @default(0) @db.Decimal(15, 2)
+  phu_cap_tinh_bhxh         Decimal                 @default(0) @db.Decimal(15, 2)
+  phu_cap_khong_tinh_bhxh   Decimal                 @default(0) @db.Decimal(15, 2)
+  tong_thuong               Decimal                 @default(0) @db.Decimal(15, 2)
+  tong_tien_phat            Decimal                 @default(0) @db.Decimal(15, 2)
+  tong_tien_ot              Decimal                 @default(0) @db.Decimal(15, 2)
+  tien_ot_chiu_thue         Decimal                 @default(0) @db.Decimal(15, 2)
+  tong_thu_nhap             Decimal                 @default(0) @db.Decimal(15, 2)
+  luong_dong_bao_hiem       Decimal                 @default(0) @db.Decimal(15, 2)
+  tong_ty_le_bao_hiem       Decimal                 @default(0) @db.Decimal(6, 2)
+  tien_bao_hiem             Decimal                 @default(0) @db.Decimal(15, 2)
+  thu_nhap_chiu_thue        Decimal                 @default(0) @db.Decimal(15, 2)
+  giam_tru_ban_than         Decimal                 @default(0) @db.Decimal(15, 2)
+  so_nguoi_phu_thuoc        Int                     @default(0)
+  giam_tru_nguoi_phu_thuoc  Decimal                 @default(0) @db.Decimal(15, 2)
+  tong_giam_tru_gia_canh    Decimal                 @default(0) @db.Decimal(15, 2)
+  thu_nhap_tinh_thue        Decimal                 @default(0) @db.Decimal(15, 2)
+  thue_tncn                 Decimal                 @default(0) @db.Decimal(15, 2)
+  tong_khau_tru             Decimal                 @default(0) @db.Decimal(15, 2)
+  dieu_chinh_ky_truoc_tang  Decimal                 @default(0) @db.Decimal(15, 2)
+  dieu_chinh_ky_truoc_giam  Decimal                 @default(0) @db.Decimal(15, 2)
+  ly_do_dieu_chinh_ky_truoc String?                 @db.Text
+  luong_thuc_linh           Decimal                 @default(0) @db.Decimal(15, 2)
   chi_tiet_phu_cap          Json?
   chi_tiet_thuong           Json?
   chi_tiet_khau_tru         Json?
   chi_tiet_bao_hiem         Json?
   chi_tiet_thue             Json?
-  trang_thai                String                 @default("GENERATED") @db.VarChar(20)
-  created_at                DateTime               @default(now())
-  updated_at                DateTime               @default(now()) @updatedAt
-  ky_luong                  ky_luong               @relation(fields: [id_ky_luong], references: [id_ky_luong])
-  nhan_vien                 nhan_vien              @relation("NhanVienPhieuLuong", fields: [cccd_nv], references: [cccd])
+  trang_thai                String                  @default("GENERATED") @db.VarChar(20)
+  created_at                DateTime                @default(now())
+  updated_at                DateTime                @default(now()) @updatedAt
+  ky_luong                  ky_luong                @relation(fields: [id_ky_luong], references: [id_ky_luong])
+  nhan_vien                 nhan_vien               @relation("NhanVienPhieuLuong", fields: [cccd_nv], references: [cccd])
   phan_hoi_phieu_luong      phan_hoi_phieu_luong[]
+  phien_ban                 phieu_luong_phien_ban[]
 
   @@unique([id_ky_luong, cccd_nv])
   @@index([id_ky_luong])
   @@index([cccd_nv])
   @@index([id_pb])
   @@index([trang_thai])
+}
+
+/// Lich su phien ban cua tung phieu_luong. moi lan sinh/dieu chinh luong tao them 1 dong,
+/// khong bao gio xoa. phieu_luong van la ban ghi "hien hanh" (giu nguyen kien truc cu);
+/// bang nay chi luu them lich su + trang thai phien ban nao dang la PUBLISHED (chinh thuc).
+model phieu_luong_phien_ban {
+  id_phien_ban         String                @id @db.VarChar(24)
+  id_phieu_luong       String                @db.VarChar(18)
+  so_phien_ban         Int
+  /// DRAFT (vua tinh, chua cong bo) | PUBLISHED (chinh thuc) | SUPERSEDED (da bi thay the)
+  trang_thai           String                @default("DRAFT") @db.VarChar(20)
+  ly_do                String?               @db.Text
+  id_phan_hoi          String?               @db.VarChar(22)
+  cccd_nguoi_tao       String?               @db.Char(12)
+  p1                   Decimal               @default(0) @db.Decimal(15, 2)
+  p2                   Decimal               @default(0) @db.Decimal(15, 2)
+  p3                   Decimal               @default(0) @db.Decimal(15, 2)
+  so_ngay_cong_chuan   Decimal               @default(0) @db.Decimal(5, 2)
+  so_ngay_cong_thuc_te Decimal               @default(0) @db.Decimal(5, 2)
+  so_gio_ot_thuc_te    Decimal               @default(0) @db.Decimal(6, 2)
+  tong_phu_cap         Decimal               @default(0) @db.Decimal(15, 2)
+  tong_khau_tru        Decimal               @default(0) @db.Decimal(15, 2)
+  tien_bao_hiem        Decimal               @default(0) @db.Decimal(15, 2)
+  thue_tncn            Decimal               @default(0) @db.Decimal(15, 2)
+  luong_thuc_linh      Decimal               @default(0) @db.Decimal(15, 2)
+  du_lieu_day_du       Json?
+  created_at           DateTime              @default(now())
+  phieu_luong          phieu_luong           @relation(fields: [id_phieu_luong], references: [id_phieu_luong])
+  phan_hoi             phan_hoi_phieu_luong? @relation(fields: [id_phan_hoi], references: [id_phan_hoi])
+  nguoi_tao            nhan_vien?            @relation("NguoiTaoPhienBanLuong", fields: [cccd_nguoi_tao], references: [cccd])
+
+  @@unique([id_phieu_luong, so_phien_ban])
+  @@index([id_phieu_luong])
+  @@index([trang_thai])
+  @@index([id_phan_hoi])
 }
 
 model tong_hop_thu_nhap {
@@ -858,21 +987,23 @@ model phan_hoi_thu_nhap {
 }
 
 model phan_hoi_phieu_luong {
-  id_phan_hoi    String      @id @db.VarChar(22)
-  id_ky_luong    String      @db.VarChar(10)
-  id_phieu_luong String      @db.VarChar(18)
-  cccd_nv        String      @db.Char(12)
-  noi_dung       String      @db.Text
-  trang_thai     String      @default("OPEN") @db.VarChar(20)
-  huong_xu_ly    String?     @db.VarChar(30)
-  phan_hoi_hr    String?     @db.Text
-  cccd_hr_xu_ly  String?     @db.Char(12)
-  created_at     DateTime    @default(now())
+  id_phan_hoi    String                  @id @db.VarChar(22)
+  id_ky_luong    String                  @db.VarChar(10)
+  id_phieu_luong String                  @db.VarChar(18)
+  cccd_nv        String                  @db.Char(12)
+  noi_dung       String                  @db.Text
+  tep_dinh_kem   String?                 @db.VarChar(500)
+  trang_thai     String                  @default("OPEN") @db.VarChar(20)
+  huong_xu_ly    String?                 @db.VarChar(30)
+  phan_hoi_hr    String?                 @db.Text
+  cccd_hr_xu_ly  String?                 @db.Char(12)
+  created_at     DateTime                @default(now())
   resolved_at    DateTime?
-  ky_luong       ky_luong    @relation(fields: [id_ky_luong], references: [id_ky_luong])
-  phieu_luong    phieu_luong @relation(fields: [id_phieu_luong], references: [id_phieu_luong])
-  nhan_vien      nhan_vien   @relation("NhanVienPhanHoiPhieuLuong", fields: [cccd_nv], references: [cccd])
-  hr_xu_ly       nhan_vien?  @relation("HrXuLyPhanHoiPhieuLuong", fields: [cccd_hr_xu_ly], references: [cccd])
+  ky_luong       ky_luong                @relation(fields: [id_ky_luong], references: [id_ky_luong])
+  phieu_luong    phieu_luong             @relation(fields: [id_phieu_luong], references: [id_phieu_luong])
+  nhan_vien      nhan_vien               @relation("NhanVienPhanHoiPhieuLuong", fields: [cccd_nv], references: [cccd])
+  hr_xu_ly       nhan_vien?              @relation("HrXuLyPhanHoiPhieuLuong", fields: [cccd_hr_xu_ly], references: [cccd])
+  phien_ban      phieu_luong_phien_ban[]
 
   @@index([id_ky_luong])
   @@index([id_phieu_luong])
@@ -1476,6 +1607,8 @@ model han_muc_nghi_phep_nv {
 
   don_nghi_phep don_nghi_phep[]
 
+  lich_su_dieu_chinh lich_su_dieu_chinh_han_muc[]
+
   @@unique([cccd_nv, id_loai_nghi, nam])
   @@index([id_loai_nghi])
 }
@@ -1567,6 +1700,10 @@ model don_nghi_phep {
 
   ly_do String? @db.Text
 
+  /// Ho tro "tao truoc, bo sung sau" — duong dan/URL chung tu dinh kem (giay ra vien,
+  /// giay khai sinh...), co the de trong luc tao va bo sung truoc khi duyet buoc cuoi.
+  tep_dinh_kem String? @db.VarChar(500)
+
   /// Người thực tế lập đơn. Khác cccd_nv khi HR lập thay.
   cccd_nguoi_tao String? @db.Char(12)
 
@@ -1580,6 +1717,13 @@ model don_nghi_phep {
 
   ghi_chu_duyet String? @db.Text
 
+  /// Two-step approval — bước 1: Trưởng phòng (department manager) duyệt trước HR.
+  cccd_quan_ly_duyet String? @db.Char(12)
+
+  ngay_quan_ly_duyet DateTime? @db.Date
+
+  ghi_chu_quan_ly_duyet String? @db.Text
+
   trang_thai String @default("CHO_DUYET") @db.VarChar(20)
 
   created_at DateTime @default(now())
@@ -1589,6 +1733,8 @@ model don_nghi_phep {
   nhan_vien nhan_vien @relation("NhanVienDonNghi", fields: [cccd_nv], references: [cccd])
 
   nguoi_duyet_nhan_vien nhan_vien? @relation("NguoiDuyetDonNghi", fields: [nguoi_duyet], references: [cccd])
+
+  nguoi_quan_ly_duyet_nhan_vien nhan_vien? @relation("NguoiQuanLyDuyetDonNghi", fields: [cccd_quan_ly_duyet], references: [cccd])
 
   loai_nghi_phep loai_nghi_phep @relation(fields: [id_loai_nghi], references: [id_loai_nghi])
 
@@ -1603,6 +1749,7 @@ model don_nghi_phep {
   @@index([cccd_nv])
   @@index([cccd_nguoi_tao])
   @@index([nguoi_duyet])
+  @@index([cccd_quan_ly_duyet])
   @@index([id_loai_nghi])
   @@index([id_doi_tuong_nghi])
   @@index([id_chinh_sach])
@@ -1610,6 +1757,44 @@ model don_nghi_phep {
   @@index([trang_thai])
   @@index([cccd_nv, trang_thai])
   @@index([tu_ngay, den_ngay])
+}
+
+model lich_su_dieu_chinh_han_muc {
+  id_lich_su String @id @db.VarChar(20)
+
+  id_han_muc String @db.VarChar(10)
+
+  cccd_nv String @db.Char(12)
+
+  id_loai_nghi String @db.VarChar(10)
+
+  nam Int
+
+  /// GRANT | DEDUCT | CORRECTION
+  loai_dieu_chinh String @db.VarChar(20)
+
+  /// Delta ky (co the am/duong) da ap dung vao so_ngay_duoc_nghi/so_ngay_con_lai
+  so_ngay_dieu_chinh Decimal @db.Decimal(5, 2)
+
+  so_ngay_con_lai_truoc Decimal @db.Decimal(5, 2)
+
+  so_ngay_con_lai_sau Decimal @db.Decimal(5, 2)
+
+  ly_do String @db.Text
+
+  cccd_nguoi_dieu_chinh String? @db.Char(12)
+
+  created_at DateTime @default(now())
+
+  han_muc han_muc_nghi_phep_nv @relation(fields: [id_han_muc], references: [id_han_muc])
+
+  nhan_vien nhan_vien @relation("NhanVienLichSuDieuChinhHanMuc", fields: [cccd_nv], references: [cccd])
+
+  nguoi_dieu_chinh nhan_vien? @relation("NguoiDieuChinhHanMuc", fields: [cccd_nguoi_dieu_chinh], references: [cccd])
+
+  @@index([id_han_muc])
+  @@index([cccd_nv])
+  @@index([cccd_nguoi_dieu_chinh])
 }
 
 model ngay_nghi_le {

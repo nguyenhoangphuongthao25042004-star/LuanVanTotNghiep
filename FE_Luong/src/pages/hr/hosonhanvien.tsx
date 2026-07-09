@@ -15,6 +15,7 @@ const HoSoNhanVien = () => {
     GetData();
   }, []);
 
+  // Lấy API
   const GetData = async () => {
     try {
       const req = await GetData_NhanVien();

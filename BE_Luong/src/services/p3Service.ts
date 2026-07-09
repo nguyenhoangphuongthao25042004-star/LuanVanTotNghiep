@@ -39,10 +39,6 @@ const isHrRole = (user: any = {}) => normalizeRole(user.role) === "hr";
 const isEmployeeRole = (user: any = {}) =>
   ["nhan vien", "employee"].includes(normalizeRole(user.role));
 
-const p3KhungRemoved = async (..._args: any[]) => {
-  throw new Error("P3_KHUNG_REMOVED");
-};
-
 const getCurrentDepartmentId = (employee: any) =>
   getCurrentNhanSu(employee)?.id_pban_moi ||
   getCurrentNhanSu(employee)?.phong_ban?.id_pb;
@@ -71,7 +67,7 @@ const assertManagerOwnsGanKpi = (ganKpi: any, user: any = {}) => {
 const assertEmployeeCanViewGanKpi = (ganKpi: any, user: any = {}) => {
   if (!isEmployeeRole(user)) return;
   if (ganKpi.cccd_nv !== user.cccd) throw new Error("P3_EMPLOYEE_SCOPE_DENIED");
-  if (!["PUBLICIZED", "DEPARTMENT_LOCKED", "SUBMITTED", "LOCKED"].includes(ganKpi.trang_thai)) {
+  if (!["APPROVED", "LOCKED"].includes(ganKpi.trang_thai)) {
     throw new Error("P3_KPI_NOT_VISIBLE_TO_EMPLOYEE");
   }
 };
@@ -326,7 +322,7 @@ const getAllGanKpi = async (filters: any = {}, user: any = {}) => {
   };
   const data = await p3Repository.getAllGanKpi(scopedFilters);
   const visible = isEmployeeRole(user)
-    ? data.filter((item: any) => ["PUBLICIZED", "DEPARTMENT_LOCKED", "SUBMITTED", "LOCKED"].includes(item.trang_thai))
+    ? data.filter((item: any) => ["APPROVED", "LOCKED"].includes(item.trang_thai))
     : data;
   return visible.map(p3Mapper.toGanKpiListResponse);
 };
@@ -365,12 +361,11 @@ const submitGanKpi = async (id: string, user: any = {}) => {
   return submitGanKpiToDirector(id, user);
 };
 
+// Truong phong gui KPI (chi tieu) cho Giam doc duyet dau thang, truoc khi nhan vien thuc hien.
 const submitGanKpiToDirector = async (id: string, user: any = {}) => {
   const exists = await p3Repository.getGanKpiById(id);
   if (!exists) throw new Error("NOT_FOUND");
-  assertManagerOwnsGanKpi(exists, user);
-  if (exists.trang_thai !== "DEPARTMENT_LOCKED") throw new Error("INVALID_STATUS");
-  if (exists.phan_hoi_kpi_p3?.some((item: any) => item.trang_thai === "OPEN")) throw new Error("P3_FEEDBACK_OPEN");
+  if (!["DRAFT", "REJECTED"].includes(exists.trang_thai)) throw new Error("INVALID_STATUS");
   const data = await p3Repository.updateTrangThaiGanKpi(id, {
     trang_thai: "SUBMITTED",
     submitted_at: new Date(),
@@ -383,7 +378,7 @@ const submitGanKpiToDirector = async (id: string, user: any = {}) => {
 
 const submitGanKpiBatch = async (body: any, user: any = {}) => {
   const items = await getBatchActionItems(body, user.cccd);
-  const invalid = items.find((item: any) => item.trang_thai !== "DEPARTMENT_LOCKED" || item.phan_hoi_kpi_p3?.some((feedback: any) => feedback.trang_thai === "OPEN"));
+  const invalid = items.find((item: any) => !["DRAFT", "REJECTED"].includes(item.trang_thai));
   if (invalid) throw new Error("INVALID_STATUS");
   const data = await p3Repository.updateManyTrangThaiGanKpi(
     items.map((item: any) => item.id),
@@ -397,18 +392,19 @@ const submitGanKpiBatch = async (body: any, user: any = {}) => {
   return data.map(p3Mapper.toGanKpiListResponse);
 };
 
+// Giam doc duyet chi tieu KPI (chot) — nhan vien duoc thuc hien tu day, chua co diem so.
 const approveGanKpi = async (id: string, user: any = {}) => {
   const exists = await p3Repository.getGanKpiById(id);
   if (!exists) throw new Error("NOT_FOUND");
   if (exists.trang_thai !== "SUBMITTED") throw new Error("INVALID_STATUS");
   const data = await p3Repository.updateTrangThaiGanKpi(id, {
-    trang_thai: "LOCKED",
+    trang_thai: "APPROVED",
     cccd_nguoi_duyet: user.cccd,
     approved_at: new Date(),
     phan_hoi_giam_doc: null,
     rejected_at: null,
   });
-  await auditTrailService.write({ user, hanh_dong: "APPROVE_AND_LOCK", doi_tuong: "gan_kpi_p3", id_doi_tuong: id, du_lieu_cu: exists, du_lieu_moi: data });
+  await auditTrailService.write({ user, hanh_dong: "APPROVE_KPI_TARGET", doi_tuong: "gan_kpi_p3", id_doi_tuong: id, du_lieu_cu: exists, du_lieu_moi: data });
   return p3Mapper.toGanKpiResponse(data);
 };
 
@@ -419,7 +415,7 @@ const approveGanKpiBatch = async (body: any, user: any = {}) => {
   const data = await p3Repository.updateManyTrangThaiGanKpi(
     items.map((item: any) => item.id),
     {
-      trang_thai: "LOCKED",
+      trang_thai: "APPROVED",
       cccd_nguoi_duyet: user.cccd,
       approved_at: new Date(),
       phan_hoi_giam_doc: null,
@@ -463,12 +459,15 @@ const rejectGanKpiBatch = async (body: any, user: any = {}) => {
   return data.map(p3Mapper.toGanKpiListResponse);
 };
 
+// Cuoi thang: Truong phong duoc chi dinh (cccd_truong_phong) cham diem thuc te. Chi duoc
+// thuc hien 1 lan, khi KPI da duoc Giam doc duyet (APPROVED); sau khi cham xong (LOCKED)
+// khong the cham lai — dung "submit, khong sua" theo Business.
 const evaluateGanKpi = async (id: string, body: any, user: any = {}) => {
   p3Validation.validateDanhGia(body);
   const exists = await p3Repository.getGanKpiById(id);
   if (!exists) throw new Error("NOT_FOUND");
   assertManagerOwnsGanKpi(exists, user);
-  if (!["DRAFT", "REJECTED"].includes(exists.trang_thai)) {
+  if (exists.trang_thai !== "APPROVED") {
     throw new Error("KPI_NOT_EFFECTIVE");
   }
   const scoreMap = new Map(body.tieu_chi.map((item: any) => [item.id, item]));
@@ -503,13 +502,13 @@ const evaluateGanKpi = async (id: string, body: any, user: any = {}) => {
       tong_diem: tongDiem,
       he_so_kpi: heSoKpi,
       luong_p3_thuc_nhan: luongP3,
-      trang_thai: "PUBLICIZED",
+      trang_thai: "LOCKED",
       ngay_cong_khai: new Date(),
       evaluated_at: new Date(),
     },
     details,
   );
-  await auditTrailService.write({ user, hanh_dong: "EVALUATE_AND_PUBLICIZE", doi_tuong: "gan_kpi_p3", id_doi_tuong: id, du_lieu_cu: exists, du_lieu_moi: data });
+  await auditTrailService.write({ user, hanh_dong: "EVALUATE_AND_LOCK", doi_tuong: "gan_kpi_p3", id_doi_tuong: id, du_lieu_cu: exists, du_lieu_moi: data });
   return p3Mapper.toGanKpiResponse(data);
 };
 
@@ -518,7 +517,7 @@ const createEmployeeFeedback = async (id: string, body: any, user: any = {}) => 
   const exists = await p3Repository.getGanKpiById(id);
   if (!exists) throw new Error("NOT_FOUND");
   assertEmployeeCanViewGanKpi(exists, user);
-  if (exists.trang_thai !== "PUBLICIZED") throw new Error("INVALID_STATUS");
+  if (exists.trang_thai !== "LOCKED") throw new Error("INVALID_STATUS");
   const data = await p3Repository.createPhanHoiKpi({
     id_phan_hoi: `PHKPI${String((await p3Repository.countPhanHoiKpi()) + 1).padStart(6, "0")}`,
     id_gan_kpi: id,
@@ -535,7 +534,7 @@ const resolveEmployeeFeedback = async (idPhanHoi: string, body: any, user: any =
   const ganKpi = await p3Repository.getGanKpiById(exists.id_gan_kpi);
   if (!ganKpi) throw new Error("NOT_FOUND");
   assertManagerOwnsGanKpi(ganKpi, user);
-  if (ganKpi.trang_thai !== "PUBLICIZED") throw new Error("INVALID_STATUS");
+  if (ganKpi.trang_thai !== "LOCKED") throw new Error("INVALID_STATUS");
   const status = String(body.trang_thai || "RESOLVED").toUpperCase();
   if (!["RESOLVED", "REJECTED"].includes(status)) throw new Error("INVALID_STATUS");
   const data = await p3Repository.updatePhanHoiKpi(idPhanHoi, {
@@ -548,20 +547,6 @@ const resolveEmployeeFeedback = async (idPhanHoi: string, body: any, user: any =
   return data;
 };
 
-const lockDepartmentKpi = async (id: string, user: any = {}) => {
-  const exists = await p3Repository.getGanKpiById(id);
-  if (!exists) throw new Error("NOT_FOUND");
-  assertManagerOwnsGanKpi(exists, user);
-  if (exists.trang_thai !== "PUBLICIZED") throw new Error("INVALID_STATUS");
-  if (exists.phan_hoi_kpi_p3?.some((item: any) => item.trang_thai === "OPEN")) throw new Error("P3_FEEDBACK_OPEN");
-  const data = await p3Repository.updateTrangThaiGanKpi(id, {
-    trang_thai: "DEPARTMENT_LOCKED",
-    ngay_chot_phong_ban: new Date(),
-  });
-  await auditTrailService.write({ user, hanh_dong: "LOCK_DEPARTMENT_KPI", doi_tuong: "gan_kpi_p3", id_doi_tuong: id, du_lieu_cu: exists, du_lieu_moi: data });
-  return p3Mapper.toGanKpiResponse(data);
-};
-
 const getLichSuNhanVien = async (cccdNv: string, user: any = {}) => {
   p3Validation.validateCccd("CCCD nhan vien", cccdNv);
   if (isEmployeeRole(user) && user.cccd !== cccdNv) throw new Error("P3_EMPLOYEE_SCOPE_DENIED");
@@ -569,7 +554,7 @@ const getLichSuNhanVien = async (cccdNv: string, user: any = {}) => {
     cccd_nv: cccdNv,
   });
   const visible = isEmployeeRole(user)
-    ? data.filter((item: any) => ["PUBLICIZED", "DEPARTMENT_LOCKED", "SUBMITTED", "LOCKED"].includes(item.trang_thai))
+    ? data.filter((item: any) => ["APPROVED", "LOCKED"].includes(item.trang_thai))
     : data;
   return visible.map(p3Mapper.toGanKpiListResponse);
 };
@@ -602,12 +587,7 @@ export const p3Service = {
   createKpi,
   updateKpi,
   deleteKpi,
-  getAllKhung: p3KhungRemoved,
-  getKhungDetail: p3KhungRemoved,
   getFormGanKpi,
-  createKhung: p3KhungRemoved,
-  updateKhung: p3KhungRemoved,
-  deleteKhung: p3KhungRemoved,
   createGanKpi,
   createGanKpiBatch,
   updateGanKpi,
@@ -623,7 +603,6 @@ export const p3Service = {
   evaluateGanKpi,
   createEmployeeFeedback,
   resolveEmployeeFeedback,
-  lockDepartmentKpi,
   getLichSuNhanVien,
   getBaoCaoCuoiThang,
   updateNhomChucDanhP3,

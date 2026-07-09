@@ -10,19 +10,27 @@ import {
   Row,
   Select,
   Space,
-  Statistic,
   Table,
   Tag,
   Typography,
   message,
 } from "antd";
-import { DeleteOutlined, EyeOutlined, PlusOutlined } from "@ant-design/icons";
+import {
+  BarsOutlined,
+  CheckCircleOutlined,
+  DeleteOutlined,
+  EyeOutlined,
+  FileTextOutlined,
+  PlusOutlined,
+} from "@ant-design/icons";
 import { useEffect, useMemo, useState } from "react";
 import { useTheme } from "../../context/giaodiencontext";
 import FormModalLayout from "../../components/common/bocucmodalbieumau";
+import PageHeader from "../../components/common/PageHeader";
+import StatTile from "../../components/common/StatTile";
 import { DanhGiaAPI } from "../../services/api.danhgia";
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 const CauHinhLuongDanhGia = () => {
   const { isDark } = useTheme();
@@ -109,44 +117,29 @@ const CauHinhLuongDanhGia = () => {
   return (
     <div style={{ minHeight: "100vh", background: colors.page, padding: 24 }}>
       <Space direction="vertical" size={18} style={{ width: "100%" }}>
-        <Card style={{ borderRadius: 22, border: `1px solid ${colors.border}`, background: colors.card }}>
-          <Row gutter={[16, 16]} justify="space-between" align="middle">
-            <Col>
-              <Title level={3} style={{ margin: 0, color: colors.text }}>
-                Bậc lương P1
-              </Title>
-              <Text style={{ color: colors.sub }}>
-                Quản lý biên độ và số bậc lương P1.
-              </Text>
-            </Col>
-            <Col>
-              <Space wrap>
-                <Button type="primary" icon={<PlusOutlined />} onClick={openCreate} style={{ borderRadius: 10 }}>
-                  Thêm cấu hình
-                </Button>
-              </Space>
-            </Col>
-          </Row>
-        </Card>
+        <PageHeader
+          isDark={isDark}
+          icon={<BarsOutlined />}
+          title="Bậc lương P1"
+          subtitle="Quản lý biên độ và số bậc lương P1."
+          extra={
+            <Space wrap>
+              <Button type="primary" icon={<PlusOutlined />} onClick={openCreate} style={{ borderRadius: 10 }}>
+                Thêm cấu hình
+              </Button>
+            </Space>
+          }
+        />
 
         <Row gutter={[16, 16]}>
           <Col xs={24} md={8}>
-            <Card style={{ borderRadius: 20, background: colors.card }}>
-              <Statistic title="Số cấu hình" value={items.length} />
-            </Card>
+            <StatTile isDark={isDark} color="#2563eb" icon={<FileTextOutlined />} title="Số cấu hình" value={items.length} />
           </Col>
           <Col xs={24} md={8}>
-            <Card style={{ borderRadius: 20, background: colors.card }}>
-              <Statistic title="Đang áp dụng" value={activeConfig?.id || "--"} />
-            </Card>
+            <StatTile isDark={isDark} color="#0d9488" icon={<CheckCircleOutlined />} title="Đang áp dụng" value={activeConfig?.id || "--"} />
           </Col>
           <Col xs={24} md={8}>
-            <Card style={{ borderRadius: 20, background: colors.card }}>
-              <Statistic
-                title="Số bậc hiện tại"
-                value={activeConfig?.so_bac || "--"}
-              />
-            </Card>
+            <StatTile isDark={isDark} color="#7c3aed" icon={<BarsOutlined />} title="Số bậc hiện tại" value={activeConfig?.so_bac || "--"} />
           </Col>
         </Row>
 

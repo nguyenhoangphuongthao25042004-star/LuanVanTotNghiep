@@ -6,7 +6,6 @@ import {
   Empty,
   Row,
   Space,
-  Statistic,
   Table,
   Tag,
   Typography,
@@ -22,6 +21,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTheme } from "../../context/giaodiencontext";
 import { useAuth } from "../../context/xacthuccontext";
 import { ThongTinCaNhan } from "../../services/api.service";
+import StatTile from "../../components/common/StatTile";
 
 const { Title, Text } = Typography;
 
@@ -173,19 +173,13 @@ export default function EmployeeProfilePage() {
 
         <Row gutter={[16, 16]}>
           <Col xs={24} md={8}>
-            <Card style={cardStyle}>
-              <Statistic title="Lương P1 hiện tại" value={formatMoney(personal.luong_p1)} suffix="VND" prefix={<BankOutlined />} />
-            </Card>
+            <StatTile isDark={isDark} color="#2563eb" icon={<BankOutlined />} title="Lương P1 hiện tại" value={formatMoney(personal.luong_p1)} suffix="VND" />
           </Col>
           <Col xs={24} md={8}>
-            <Card style={cardStyle}>
-              <Statistic title="Phụ cấp đang hưởng" value={profile?.phu_cap?.length || 0} prefix={<GiftOutlined />} />
-            </Card>
+            <StatTile isDark={isDark} color="#0d9488" icon={<GiftOutlined />} title="Phụ cấp đang hưởng" value={profile?.phu_cap?.length || 0} />
           </Col>
           <Col xs={24} md={8}>
-            <Card style={cardStyle}>
-              <Statistic title="Thưởng - phạt ròng" value={formatMoney(netRewardPenalty)} suffix="VND" prefix={<SafetyCertificateOutlined />} />
-            </Card>
+            <StatTile isDark={isDark} color="#7c3aed" icon={<SafetyCertificateOutlined />} title="Thưởng - phạt ròng" value={formatMoney(netRewardPenalty)} suffix="VND" />
           </Col>
         </Row>
 

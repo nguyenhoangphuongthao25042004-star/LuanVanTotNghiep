@@ -8,14 +8,15 @@ const errorMap: Record<string, { status: number; message: string }> = {
   KY_LUONG_PHAI_LA_THANG_KE_TIEP: { status: 400, message: "Ky luong moi phai la thang ke tiep ky luong gan nhat" },
   KY_LUONG_NOT_FOUND: { status: 404, message: "Khong tim thay ky luong" },
   KY_LUONG_LOCKED: { status: 400, message: "Ky luong da khoa/cong bo nen chi duoc xem" },
-  KY_LUONG_NOT_GENERATED: { status: 400, message: "Ky luong chua o trang thai GENERATED" },
-  KY_LUONG_CHUA_GUI_PHIEU_TAM: { status: 400, message: "Phai gui phieu luong tam cho nhan vien truoc khi trinh Ban Giam Doc" },
+  KY_LUONG_NOT_GENERATED: { status: 400, message: "Ky luong chua o trang thai GENERATED nen chua the gui/khoa" },
   CON_PHAN_HOI_LUONG_CHUA_XU_LY: { status: 400, message: "Con phan hoi phieu luong cua nhan vien chua xu ly" },
-  KY_LUONG_NOT_SUBMITTED: { status: 400, message: "Ky luong chua o trang thai SUBMITTED" },
-  KY_LUONG_NOT_APPROVED: { status: 400, message: "Ky luong chua duoc duyet" },
-  KY_LUONG_NOT_PUBLISHED: { status: 400, message: "Ky luong chua cong bo nen chua duoc khoa" },
-  KY_LUONG_KHONG_DUOC_SINH_LAI: { status: 400, message: "Ky luong da gui duyet hoac da duyet nen khong duoc sinh lai" },
-  LY_DO_TU_CHOI_REQUIRED: { status: 400, message: "Can nhap ly do tu choi" },
+  KY_LUONG_KHONG_DUOC_SINH_LAI: { status: 400, message: "Ky luong da gui cho nhan vien nen khong duoc sinh lai" },
+  NO_UPDATE_DATA: { status: 400, message: "Khong co du lieu de cap nhat" },
+  QUA_HAN_DIEU_CHINH: { status: 400, message: "Da qua han gui yeu cau dieu chinh phieu luong cua ky nay" },
+  DIEU_CHINH_KHONG_HOP_LE: { status: 400, message: "So tien dieu chinh tang/giam phai lon hon hoac bang 0" },
+  DIEU_CHINH_TAO_LUONG_AM: { status: 400, message: "Dieu chinh nay se lam luong thuc linh bi am, vui long kiem tra lai" },
+  PHIEN_BAN_NOT_FOUND: { status: 404, message: "Khong tim thay phien ban phieu luong" },
+  PHIEN_BAN_KHONG_CUNG_PHIEU_LUONG: { status: 400, message: "Hai phien ban khong thuoc cung mot phieu luong" },
   CHUA_CAU_HINH_GIAM_TRU_GIA_CANH: { status: 400, message: "Chua cau hinh giam tru gia canh" },
   CHUA_CAU_HINH_BAC_THUE: { status: 400, message: "Chua cau hinh bac thue TNCN" },
   CHUA_CO_BANG_CONG_THANG: { status: 400, message: "Chua co du lieu bang cong thang tu module cham cong" },
@@ -58,6 +59,15 @@ const createKyLuong = async (req: AuthRequest, res: Response) => {
   }
 };
 
+const updateKyLuong = async (req: AuthRequest & Request<{ id: string }>, res: Response) => {
+  try {
+    const data = await bangluongService.updateKyLuong(req.params.id, req.body, req.user);
+    return res.status(200).json({ success: true, message: "Cap nhat ky luong thanh cong", data });
+  } catch (error: any) {
+    return handleError(res, error);
+  }
+};
+
 const getKyLuongDetail = async (req: Request<{ id: string }>, res: Response) => {
   try {
     const data = await bangluongService.getKyLuongDetail(req.params.id, req.query);
@@ -67,19 +77,10 @@ const getKyLuongDetail = async (req: Request<{ id: string }>, res: Response) => 
   }
 };
 
-const generatePayroll = async (req: Request<{ id: string }>, res: Response) => {
+const generatePayroll = async (req: AuthRequest & Request<{ id: string }>, res: Response) => {
   try {
-    const data = await bangluongService.generatePayroll(req.params.id, req.body);
+    const data = await bangluongService.generatePayroll(req.params.id, req.body, req.user);
     return res.status(200).json({ success: true, message: "Da sinh bang luong", data });
-  } catch (error: any) {
-    return handleError(res, error);
-  }
-};
-
-const submitKyLuong = async (req: Request<{ id: string }>, res: Response) => {
-  try {
-    const data = await bangluongService.submitKyLuong(req.params.id, (req as AuthRequest).user);
-    return res.status(200).json({ success: true, message: "Da gui giam doc duyet", data });
   } catch (error: any) {
     return handleError(res, error);
   }
@@ -94,36 +95,9 @@ const sendTemporaryPayslips = async (req: AuthRequest & Request<{ id: string }>,
   }
 };
 
-const approveKyLuong = async (req: AuthRequest, res: Response) => {
+const lockKyLuong = async (req: AuthRequest & Request<{ id: string }>, res: Response) => {
   try {
-    const data = await bangluongService.approveKyLuong(String(req.params.id), req.user);
-    return res.status(200).json({ success: true, message: "Da duyet ky luong", data });
-  } catch (error: any) {
-    return handleError(res, error);
-  }
-};
-
-const rejectKyLuong = async (req: AuthRequest, res: Response) => {
-  try {
-    const data = await bangluongService.rejectKyLuong(String(req.params.id), req.body, req.user);
-    return res.status(200).json({ success: true, message: "Da tu choi ky luong", data });
-  } catch (error: any) {
-    return handleError(res, error);
-  }
-};
-
-const publishKyLuong = async (req: Request<{ id: string }>, res: Response) => {
-  try {
-    const data = await bangluongService.publishKyLuong(req.params.id);
-    return res.status(200).json({ success: true, message: "Da cong bo bang luong", data });
-  } catch (error: any) {
-    return handleError(res, error);
-  }
-};
-
-const lockKyLuong = async (req: Request<{ id: string }>, res: Response) => {
-  try {
-    const data = await bangluongService.lockKyLuong(req.params.id);
+    const data = await bangluongService.lockKyLuong(req.params.id, req.user);
     return res.status(200).json({ success: true, message: "Da khoa bang luong", data });
   } catch (error: any) {
     return handleError(res, error);
@@ -175,6 +149,15 @@ const createPayrollFeedback = async (req: AuthRequest & Request<{ id: string }>,
   }
 };
 
+const previewPayrollFeedback = async (req: Request<{ id: string }>, res: Response) => {
+  try {
+    const data = await bangluongService.previewPayrollAdjustment(req.params.id, req.body);
+    return res.status(200).json({ success: true, message: "Xem truoc chenh lech phieu luong", data });
+  } catch (error: any) {
+    return handleError(res, error);
+  }
+};
+
 const adjustPayrollFeedback = async (req: AuthRequest & Request<{ id: string }>, res: Response) => {
   try {
     const data = await bangluongService.adjustPayrollFeedback(req.params.id, req.body, req.user);
@@ -193,22 +176,41 @@ const resolvePayrollFeedback = async (req: AuthRequest & Request<{ id: string }>
   }
 };
 
+const getPhienBanList = async (req: Request<{ id: string }>, res: Response) => {
+  try {
+    const data = await bangluongService.getPhienBanList(req.params.id);
+    return res.status(200).json({ success: true, data });
+  } catch (error: any) {
+    return handleError(res, error);
+  }
+};
+
+const comparePhienBan = async (req: Request, res: Response) => {
+  try {
+    const { a, b } = req.query;
+    const data = await bangluongService.comparePhienBan(String(a), String(b));
+    return res.status(200).json({ success: true, data });
+  } catch (error: any) {
+    return handleError(res, error);
+  }
+};
+
 export const bangluongController = {
   getKyLuong,
   createKyLuong,
+  updateKyLuong,
   getKyLuongDetail,
   generatePayroll,
   sendTemporaryPayslips,
-  submitKyLuong,
-  approveKyLuong,
-  rejectKyLuong,
-  publishKyLuong,
   lockKyLuong,
   getPhieuLuong,
   getMyPhieuLuong,
   getPayrollFeedback,
   getPayrollFeedbackDetail,
   createPayrollFeedback,
+  previewPayrollFeedback,
   adjustPayrollFeedback,
   resolvePayrollFeedback,
+  getPhienBanList,
+  comparePhienBan,
 };

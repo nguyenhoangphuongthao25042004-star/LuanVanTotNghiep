@@ -1,323 +1,419 @@
+import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Alert,
   Button,
   Card,
   Col,
   DatePicker,
-  Form,
+  Descriptions,
   Input,
-  InputNumber,
   Row,
-  Select,
   Space,
+  Steps,
   Table,
   Tabs,
-  Tag,
   TimePicker,
   Typography,
-  notification,
+  message,
 } from "antd";
-import { ClockCircleOutlined, FormOutlined } from "@ant-design/icons";
-import dayjs from "dayjs";
-import { useEffect, useMemo, useState } from "react";
-import { useTheme } from "../../context/giaodiencontext";
+import type { ColumnsType } from "antd/es/table";
+import { CheckCircleOutlined, ClockCircleOutlined, LeftOutlined, PlusOutlined, RightOutlined } from "@ant-design/icons";
+import dayjs, { type Dayjs } from "dayjs";
 import { AttendanceAPI } from "../../services/api.chamcong";
+import { CauHinhLuongAPI } from "../../services/api.cauhinhluong";
+import { AttendanceStatusBadge } from "../../components/attendance/statusMaps";
+import { useTheme } from "../../context/giaodiencontext";
+import PageHeader from "../../components/common/PageHeader";
+import StatTile from "../../components/common/StatTile";
+import EmptyState from "../../components/common/EmptyState";
+import ConfirmationDialog from "../../components/common/ConfirmationDialog";
+import { getApiErrorMessage } from "../../utils/apiError";
+import type { CauHinhOt, CreateOtDto, DonOt, LoaiOt } from "../../types/attendance";
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
-const amendmentTypes = [
-  ["THIEU_CHECK_IN", "Thiếu check-in"],
-  ["THIEU_CHECK_OUT", "Thiếu check-out"],
-  ["SAI_GIO", "Sai giờ vào/ra"],
-  ["SAI_SO_CONG", "Sai số công"],
-  ["SAI_OT", "Bổ sung giờ OT thực tế"],
-  ["CONG_TAC_NGOAI", "Công tác ngoài"],
-  ["LOI_THIET_BI", "Lỗi thiết bị chấm công"],
-  ["DIEU_CHINH_CONG", "Điều chỉnh công khác"],
-];
+const LOAI_OT_LABEL: Record<LoaiOt, string> = {
+  NGAY_THUONG: "OT ngày thường",
+  NGAY_NGHI: "OT cuối tuần",
+  NGAY_LE: "OT ngày lễ",
+};
 
-const otLabels: Record<string, string> = {
-  NGAY_THUONG: "Ngày thường",
-  NGAY_NGHI: "Ngày nghỉ",
-  NGAY_LE: "Ngày lễ",
-  BAN_DEM: "Ban đêm",
+const startOfDay = (d: Dayjs) => d.startOf("day");
+
+// Mirror của classifyOtLoai/isHoliday phía backend (chamcongShared.ts) — chỉ để nhân viên xem
+// trước loại OT dự kiến, giá trị gửi lên KHÔNG bao gồm loai_ot vì backend tự phân loại lại.
+const classifyOtLoaiPreview = (date: Dayjs, holidays: { ngay?: string; ngay_bat_dau?: string; ngay_ket_thuc?: string }[]): LoaiOt => {
+  const day = startOfDay(date).valueOf();
+  const isHoliday = holidays.some((h) => {
+    const from = startOfDay(dayjs(h.ngay_bat_dau || h.ngay)).valueOf();
+    const to = startOfDay(dayjs(h.ngay_ket_thuc || h.ngay_bat_dau || h.ngay)).valueOf();
+    return day >= from && day <= to;
+  });
+  if (isHoliday) return "NGAY_LE";
+  if ([0, 6].includes(date.day())) return "NGAY_NGHI";
+  return "NGAY_THUONG";
 };
-const otStatus: Record<string, { label: string; color: string }> = {
-  PENDING: { label: "Chờ duyệt", color: "gold" },
-  APPROVED: { label: "Đã duyệt", color: "green" },
-  REJECTED: { label: "Từ chối", color: "red" },
-};
-const closingDateLabel = (period?: any) => {
-  if (!period?.ngay_chot_cong || !period?.thang || !period?.nam) return "--";
-  return dayjs(`${period.nam}-${String(period.thang).padStart(2, "0")}-${String(period.ngay_chot_cong).padStart(2, "0")}`).format("DD/MM/YYYY");
-};
+
+type WizardStep = "date" | "time" | "type" | "reason" | "preview";
 
 export default function EmployeeAttendanceRequestPage() {
   const { isDark } = useTheme();
-  const [otForm] = Form.useForm();
-  const [amendmentForm] = Form.useForm();
-  const [saving, setSaving] = useState(false);
-  const [otConfigs, setOtConfigs] = useState<any[]>([]);
-  const [periods, setPeriods] = useState<any[]>([]);
-  const [myOtItems, setMyOtItems] = useState<any[]>([]);
-  const [loadingOt, setLoadingOt] = useState(false);
-  const [notificationApi, contextHolder] = notification.useNotification();
-  const selectedType = Form.useWatch("loai_loi", amendmentForm);
+  const queryClient = useQueryClient();
+  const [messageApi, contextHolder] = message.useMessage();
+  const [activeTab, setActiveTab] = useState("register");
 
   const colors = {
     page: isDark ? "#0f172a" : "#f5f7fb",
-    card: isDark ? "#111827" : "#ffffff",
+    card: isDark ? "#1e293b" : "#ffffff",
     border: isDark ? "#334155" : "#e5e7eb",
-    text: isDark ? "#f8fafc" : "#0f172a",
-    sub: isDark ? "#94a3b8" : "#64748b",
   };
 
-  const fetchMyOt = async () => {
-    setLoadingOt(true);
-    try {
-      const res = await AttendanceAPI.getMyDonOt();
-      setMyOtItems(res.data?.data || []);
-    } catch (error: any) {
-      notificationApi.error({ message: "Không tải được danh sách OT", description: error.response?.data?.message });
-    } finally {
-      setLoadingOt(false);
-    }
-  };
+  const periodsQuery = useQuery({
+    queryKey: ["ot", "ky-cong"],
+    queryFn: async () => (await AttendanceAPI.listKyCong()).data?.data as any[],
+  });
+  const holidaysQuery = useQuery({
+    queryKey: ["ot", "ngay-nghi-le"],
+    queryFn: async () => (await CauHinhLuongAPI.getList("ngay-nghi-le")).data?.data as any[],
+  });
+  const otConfigsQuery = useQuery({
+    queryKey: ["ot", "cau-hinh"],
+    queryFn: async () => (await AttendanceAPI.getOtConfigs()).data?.data as CauHinhOt[],
+  });
+  const myOtQuery = useQuery({
+    queryKey: ["ot", "me"],
+    queryFn: async () => (await AttendanceAPI.getMyDonOt()).data?.data as DonOt[],
+  });
 
-  useEffect(() => {
-    Promise.all([AttendanceAPI.getOtConfigs(), AttendanceAPI.listKyCong(), AttendanceAPI.getMyDonOt()])
-      .then(([configRes, periodRes, myOtRes]) => {
-        setOtConfigs((configRes.data?.data || []).filter((item: any) => item.trang_thai !== "NGUNG_AP_DUNG"));
-        setPeriods(periodRes.data?.data || []);
-        setMyOtItems(myOtRes.data?.data || []);
-      })
-      .catch(() => {
-        setOtConfigs([]);
-        setPeriods([]);
-      });
-  }, []);
+  const openPeriod = (periodsQuery.data || []).find((p) => p.trang_thai === "OPEN");
+  const items = myOtQuery.data || [];
 
-  const openPeriod = periods.find((item) => item.trang_thai === "OPEN");
-  const disableNonOpenPeriod = (date: any) =>
-    !openPeriod || date.month() + 1 !== Number(openPeriod.thang) || date.year() !== Number(openPeriod.nam);
-  const disableOtDate = (date: any) =>
-    !date || !openPeriod || !date.isAfter(dayjs(), "day") || date.month() + 1 !== Number(openPeriod.thang) || date.year() !== Number(openPeriod.nam);
-
-  const otOptions = useMemo(() => {
-    const configured = otConfigs.map((item) => ({
-      value: item.loai_ot,
-      label: `${otLabels[item.loai_ot] || item.ten_cau_hinh} - hệ số ${item.he_so}`,
-    }));
-    return configured.length ? configured : Object.entries(otLabels).map(([value, label]) => ({ value, label }));
-  }, [otConfigs]);
-
-  const submitOt = async (values: any) => {
-    if (!openPeriod) {
-      notificationApi.warning({ message: "Không thể gửi đăng ký OT", description: "Chỉ gửi OT khi có kỳ công đang OPEN. Kỳ đã CLOSED/LOCKED không nhận OT hoặc bổ sung công nữa." });
-      return;
-    }
-    setSaving(true);
-    try {
-      await AttendanceAPI.createOt({
-        ngay: values.ngay.format("YYYY-MM-DD"),
-        loai_ot: values.loai_ot,
-        gio_bat_dau: values.khung_gio[0].format("HH:mm"),
-        gio_ket_thuc: values.khung_gio[1].format("HH:mm"),
-        ly_do: values.ly_do,
-      });
-      notificationApi.success({
-        message: "Đã gửi đăng ký OT",
-        description: "Khi đơn được duyệt, hệ thống sẽ tự đối chiếu log chấm công trong khung giờ đăng ký và cập nhật giờ OT thực tế.",
-      });
-      otForm.resetFields();
-      otForm.setFieldValue("ngay", dayjs().add(1, "day"));
-      await fetchMyOt();
-    } catch (error: any) {
-      notificationApi.error({ message: "Không gửi được đơn OT", description: error.response?.data?.message });
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const submitAmendment = async (values: any) => {
-    if (!openPeriod) {
-      notificationApi.warning({ message: "Không thể gửi yêu cầu bổ sung công", description: "Chỉ gửi bổ sung công khi có kỳ công đang OPEN. Sau khi CLOSED/LOCKED, bảng công chỉ còn xem." });
-      return;
-    }
-    setSaving(true);
-    try {
-      await AttendanceAPI.createNgoaiLe({
-        ngay: values.ngay.format("YYYY-MM-DD"),
-        loai_loi: values.loai_loi,
-        gio_vao_de_xuat: values.gio_vao_de_xuat?.format("HH:mm"),
-        gio_ra_de_xuat: values.gio_ra_de_xuat?.format("HH:mm"),
-        gia_tri_ngay_cong_de_xuat: values.gia_tri_ngay_cong_de_xuat,
-        so_gio_ot_de_xuat: values.so_gio_ot_de_xuat,
-        trang_thai_de_xuat: values.loai_loi === "CONG_TAC_NGOAI" ? "CONG_TAC" : values.trang_thai_de_xuat,
-        tep_dinh_kem: values.tep_dinh_kem,
-        ly_do: values.ly_do,
-      });
-      notificationApi.success({
-        message: "Đã gửi yêu cầu bổ sung công",
-        description: values.loai_loi === "SAI_OT" ? "HR sẽ đối chiếu và nhập số giờ OT thực tế trước khi tính công, tính lương." : "Yêu cầu đã được chuyển đến người xử lý.",
-      });
-      amendmentForm.resetFields();
-    } catch (error: any) {
-      notificationApi.error({ message: "Không gửi được yêu cầu", description: error.response?.data?.message });
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const formCardStyle = { borderRadius: 12, borderColor: colors.border, background: colors.card };
-  const needsCheckIn = ["THIEU_CHECK_IN", "SAI_GIO", "CONG_TAC_NGOAI", "LOI_THIET_BI", "DIEU_CHINH_CONG"].includes(selectedType);
-  const needsCheckOut = ["THIEU_CHECK_OUT", "SAI_GIO", "CONG_TAC_NGOAI", "LOI_THIET_BI", "DIEU_CHINH_CONG"].includes(selectedType);
-  const needsWorkValue = ["SAI_SO_CONG", "CONG_TAC_NGOAI", "DIEU_CHINH_CONG"].includes(selectedType);
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["ot", "me"] });
 
   return (
     <div style={{ minHeight: "100vh", padding: 24, background: colors.page }}>
       {contextHolder}
-      <Space direction="vertical" size={16} style={{ width: "100%" }}>
-        <Card style={formCardStyle}>
-          <Title level={3} style={{ margin: 0, color: colors.text }}>Đơn OT và bổ sung công của tôi</Title>
-          <Text style={{ color: colors.sub }}>Đăng ký trước khi OT; sau khi duyệt, hệ thống tự đối chiếu log và cập nhật giờ OT thực tế vào bảng công.</Text>
-        </Card>
-
-        <Alert
-          showIcon
-          type="info"
-          message="Giờ OT thực tế được cập nhật tự động từ log chấm công"
-          description="Chỉ gửi bổ sung công loại SAI_OT khi log vào/ra bị thiếu, sai hoặc số giờ OT tự động chưa đúng."
+      <Space direction="vertical" size={18} style={{ width: "100%" }}>
+        <PageHeader
+          isDark={isDark}
+          icon={<ClockCircleOutlined />}
+          title="Đăng ký OT"
+          subtitle="Đăng ký làm thêm giờ trước ngày thực hiện, theo dõi trạng thái duyệt."
         />
 
-        {!openPeriod && (
-          <Alert showIcon type="warning" message="Không có kỳ công đang mở" description="OT và bổ sung công đều bị khóa khi không có kỳ công OPEN hoặc kỳ công đã CLOSED/LOCKED." />
-        )}
-
-        {openPeriod && (
-          <Alert
-            showIcon
-            type="info"
-            message={`Kỳ công đang mở, hạn chốt ${closingDateLabel(openPeriod)}`}
-            description="Chỉ gửi OT/bổ sung công trong tháng của kỳ đang mở. Tới ngày chốt, HR hoặc scheduler BE có thể khóa bảng công, các yêu cầu mới sẽ không còn được nhận."
-          />
-        )}
-
-        <Card style={formCardStyle}>
+        <Card style={{ borderRadius: 20, border: `1px solid ${colors.border}`, background: colors.card }}>
           <Tabs
+            activeKey={activeTab}
+            onChange={setActiveTab}
             items={[
               {
                 key: "register",
-                label: <Space><ClockCircleOutlined />Đăng ký OT</Space>,
+                label: "Đăng ký OT",
                 children: (
-                  <Form
-                    form={otForm}
-                    layout="vertical"
-                    onFinish={submitOt}
-                    initialValues={{ loai_ot: "NGAY_THUONG", ngay: dayjs().add(1, "day") }}
-                  >
-                    <Alert
-                      showIcon
-                      type="info"
-                      message="Đăng ký OT trước ngày thực hiện"
-                      description={`Hôm nay ${dayjs().format("DD/MM/YYYY")} nên ngày OT sớm nhất có thể đăng ký là ${dayjs().add(1, "day").format("DD/MM/YYYY")}.`}
-                      style={{ marginBottom: 16 }}
-                    />
-                    <Row gutter={16}>
-                      <Col xs={24} md={8}><Form.Item name="ngay" label="Ngày OT" rules={[{ required: true, message: "Chọn ngày OT" }]}><DatePicker format="DD/MM/YYYY" disabledDate={disableOtDate} style={{ width: "100%" }} /></Form.Item></Col>
-                      <Col xs={24} md={8}><Form.Item name="loai_ot" label="Loại OT" rules={[{ required: true, message: "Chọn loại OT" }]}><Select options={otOptions} /></Form.Item></Col>
-                      <Col xs={24} md={8}><Form.Item name="khung_gio" label="Khung giờ đăng ký" rules={[{ required: true, message: "Chọn giờ bắt đầu và kết thúc" }]}><TimePicker.RangePicker format="HH:mm" minuteStep={5} style={{ width: "100%" }} /></Form.Item></Col>
-                      <Col span={24}><Form.Item name="ly_do" label="Lý do OT" rules={[{ required: true, message: "Nhập lý do OT" }]}><Input.TextArea rows={4} placeholder="Mô tả công việc cần hoàn thành ngoài giờ" /></Form.Item></Col>
-                    </Row>
-                    <Button type="primary" htmlType="submit" loading={saving} disabled={!openPeriod}>Gửi đăng ký OT</Button>
-                  </Form>
-                ),
-              },
-              {
-                key: "amendment",
-                label: <Space><FormOutlined />Bổ sung / điều chỉnh công</Space>,
-                children: (
-                  <Form
-                    form={amendmentForm}
-                    layout="vertical"
-                    onFinish={submitAmendment}
-                    initialValues={{ loai_loi: "THIEU_CHECK_OUT" }}
-                    onValuesChange={(changed) => {
-                      if (!changed.loai_loi) return;
-                      const type = changed.loai_loi;
-                      amendmentForm.setFieldsValue({
-                        gio_vao_de_xuat: ["THIEU_CHECK_IN", "SAI_GIO", "CONG_TAC_NGOAI", "LOI_THIET_BI", "DIEU_CHINH_CONG"].includes(type)
-                          ? amendmentForm.getFieldValue("gio_vao_de_xuat")
-                          : undefined,
-                        gio_ra_de_xuat: ["THIEU_CHECK_OUT", "SAI_GIO", "CONG_TAC_NGOAI", "LOI_THIET_BI", "DIEU_CHINH_CONG"].includes(type)
-                          ? amendmentForm.getFieldValue("gio_ra_de_xuat")
-                          : undefined,
-                        gia_tri_ngay_cong_de_xuat: ["SAI_SO_CONG", "CONG_TAC_NGOAI", "DIEU_CHINH_CONG"].includes(type)
-                          ? (type === "CONG_TAC_NGOAI" ? 1 : amendmentForm.getFieldValue("gia_tri_ngay_cong_de_xuat"))
-                          : undefined,
-                        so_gio_ot_de_xuat: type === "SAI_OT" ? amendmentForm.getFieldValue("so_gio_ot_de_xuat") : undefined,
-                      });
+                  <RegisterWizard
+                    isDark={isDark}
+                    messageApi={messageApi}
+                    openPeriod={openPeriod}
+                    holidays={holidaysQuery.data || []}
+                    otConfigs={otConfigsQuery.data || []}
+                    onSubmitted={() => {
+                      invalidate();
+                      setActiveTab("history");
                     }}
-                  >
-                    <Row gutter={16}>
-                      <Col xs={24} md={12}><Form.Item name="ngay" label="Ngày cần bổ sung" rules={[{ required: true, message: "Chọn ngày" }]}><DatePicker format="DD/MM/YYYY" disabledDate={disableNonOpenPeriod} style={{ width: "100%" }} /></Form.Item></Col>
-                      <Col xs={24} md={12}><Form.Item name="loai_loi" label="Loại yêu cầu" rules={[{ required: true }]}><Select options={amendmentTypes.map(([value, label]) => ({ value, label }))} /></Form.Item></Col>
-                      {needsCheckIn && (
-                        <Col xs={24} md={8}><Form.Item name="gio_vao_de_xuat" label="Giờ vào đề xuất" rules={[{ required: true, message: "Nhập giờ vào đề xuất" }]}><TimePicker format="HH:mm" minuteStep={5} style={{ width: "100%" }} /></Form.Item></Col>
-                      )}
-                      {needsCheckOut && (
-                        <Col xs={24} md={8}><Form.Item name="gio_ra_de_xuat" label="Giờ ra đề xuất" rules={[{ required: true, message: "Nhập giờ ra đề xuất" }]}><TimePicker format="HH:mm" minuteStep={5} style={{ width: "100%" }} /></Form.Item></Col>
-                      )}
-                      {needsWorkValue && (
-                        <Col xs={24} md={8}><Form.Item name="gia_tri_ngay_cong_de_xuat" label="Số công đề xuất" initialValue={selectedType === "CONG_TAC_NGOAI" ? 1 : undefined} rules={[{ required: true, message: "Nhập số công đề xuất" }]}><InputNumber min={0} max={1} step={0.5} addonAfter="công" style={{ width: "100%" }} /></Form.Item></Col>
-                      )}
-                      {selectedType === "SAI_OT" && <>
-                        <Col xs={24} md={8}><Form.Item name="so_gio_ot_de_xuat" label="Số giờ OT đề xuất" rules={[{ required: true, message: "Nhập số giờ OT" }]}><InputNumber min={0.5} max={24} step={0.5} addonAfter="giờ" style={{ width: "100%" }} /></Form.Item></Col>
-                      </>}
-                      {selectedType === "CONG_TAC_NGOAI" && (
-                        <Col span={24}><Alert showIcon type="info" message="Công tác ngoài" description="Nhập đầy đủ giờ bắt đầu, giờ kết thúc và số công đề xuất. Sau khi trưởng phòng duyệt, HR sẽ đối chiếu minh chứng rồi áp dụng vào ngày công." /></Col>
-                      )}
-                      <Col span={24}><Form.Item name="tep_dinh_kem" label="Tệp minh chứng (đường dẫn nếu có)"><Input placeholder="Link tệp, biên bản hoặc ảnh minh chứng" /></Form.Item></Col>
-                      <Col span={24}><Form.Item name="ly_do" label="Lý do / nội dung giải trình" rules={[{ required: true, message: "Nhập lý do" }]}><Input.TextArea rows={4} /></Form.Item></Col>
-                    </Row>
-                    <Button type="primary" htmlType="submit" loading={saving} disabled={!openPeriod}>Gửi yêu cầu bổ sung công</Button>
-                  </Form>
+                  />
                 ),
               },
-            ]}
-          />
-        </Card>
-
-        <Card
-          title="Danh sách OT của tôi"
-          extra={<Button onClick={fetchMyOt} loading={loadingOt}>Tải lại</Button>}
-          style={formCardStyle}
-        >
-          <Table
-            rowKey="id_don_ot"
-            loading={loadingOt}
-            dataSource={myOtItems}
-            pagination={{ pageSize: 8 }}
-            scroll={{ x: 1050 }}
-            columns={[
-              { title: "Mã đơn", dataIndex: "id_don_ot", width: 150 },
-              { title: "Ngày OT", dataIndex: "ngay", width: 110, render: (value) => dayjs(value).format("DD/MM/YYYY") },
-              { title: "Khung giờ", width: 130, render: (_, record) => `${record.gio_bat_dau} - ${record.gio_ket_thuc}` },
-              { title: "Giờ đăng ký", dataIndex: "so_gio_dang_ky", width: 110, render: (value) => `${value || 0}h` },
-              { title: "Giờ thực tế", dataIndex: "so_gio_thuc_te", width: 100, render: (value) => `${value || 0}h` },
-              { title: "Lý do", dataIndex: "ly_do", ellipsis: true },
               {
-                title: "Trạng thái",
-                dataIndex: "trang_thai",
-                width: 120,
-                render: (value) => <Tag color={otStatus[value]?.color}>{otStatus[value]?.label || value}</Tag>,
+                key: "history",
+                label: "Lịch sử OT",
+                children: <HistoryTab loading={myOtQuery.isLoading} items={items} />,
               },
-              { title: "Người duyệt", width: 170, render: (_, record) => record.nguoi_duyet?.ho_ten || "Chưa phân công" },
-              { title: "Phản hồi", dataIndex: "phan_hoi", ellipsis: true },
+              {
+                key: "tracking",
+                label: "Theo dõi trạng thái",
+                children: (
+                  <TrackingTab
+                    isDark={isDark}
+                    loading={myOtQuery.isLoading}
+                    items={items}
+                    onCreateNew={() => setActiveTab("register")}
+                  />
+                ),
+              },
             ]}
           />
         </Card>
       </Space>
     </div>
+  );
+}
+
+function RegisterWizard({
+  isDark,
+  messageApi,
+  openPeriod,
+  holidays,
+  otConfigs,
+  onSubmitted,
+}: {
+  isDark: boolean;
+  messageApi: ReturnType<typeof message.useMessage>[0];
+  openPeriod: any;
+  holidays: any[];
+  otConfigs: CauHinhOt[];
+  onSubmitted: () => void;
+}) {
+  const [step, setStep] = useState<WizardStep>("date");
+  const [ngay, setNgay] = useState<Dayjs | null>(null);
+  const [khungGio, setKhungGio] = useState<[Dayjs, Dayjs] | null>(null);
+  const [lyDo, setLyDo] = useState("");
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  const allSteps: { key: WizardStep; title: string; description: string }[] = [
+    { key: "date", title: "Ngày OT", description: "Chọn ngày làm thêm" },
+    { key: "time", title: "Khung giờ OT", description: "Giờ bắt đầu - kết thúc" },
+    { key: "type", title: "Loại OT", description: "Tự động phân loại" },
+    { key: "reason", title: "Lý do", description: "Nội dung công việc" },
+    { key: "preview", title: "Preview & Gửi", description: "Xem lại trước khi gửi" },
+  ];
+  const currentIndex = allSteps.findIndex((s) => s.key === step);
+
+  const disableOtDate = (date: Dayjs) =>
+    !date || !openPeriod || !date.isAfter(dayjs(), "day") || date.month() + 1 !== Number(openPeriod.thang) || date.year() !== Number(openPeriod.nam);
+
+  const loaiOt = ngay ? classifyOtLoaiPreview(ngay, holidays) : null;
+  const matchedConfig = otConfigs.find((c) => c.loai_ot === loaiOt && c.trang_thai === "AP_DUNG");
+
+  const submitMutation = useMutation({
+    mutationFn: () => {
+      const payload: CreateOtDto = {
+        ngay: ngay!.format("YYYY-MM-DD"),
+        gio_bat_dau: khungGio![0].format("HH:mm"),
+        gio_ket_thuc: khungGio![1].format("HH:mm"),
+        ly_do: lyDo,
+      };
+      return AttendanceAPI.createOt(payload);
+    },
+    onSuccess: () => {
+      messageApi.success("Đã gửi đơn OT — không thể sửa lại, chờ duyệt");
+      setConfirmOpen(false);
+      setStep("date");
+      setNgay(null);
+      setKhungGio(null);
+      setLyDo("");
+      onSubmitted();
+    },
+    onError: (err) => {
+      setConfirmOpen(false);
+      messageApi.error(getApiErrorMessage(err, "Không gửi được đơn OT"));
+    },
+  });
+
+  const goNext = () => {
+    if (step === "date") {
+      if (!ngay) {
+        messageApi.warning("Chọn ngày OT");
+        return;
+      }
+      setStep("time");
+      return;
+    }
+    if (step === "time") {
+      if (!khungGio) {
+        messageApi.warning("Chọn khung giờ OT");
+        return;
+      }
+      if (!khungGio[1].isAfter(khungGio[0])) {
+        messageApi.warning("Giờ kết thúc phải sau giờ bắt đầu");
+        return;
+      }
+      setStep("type");
+      return;
+    }
+    if (step === "type") {
+      setStep("reason");
+      return;
+    }
+    if (step === "reason") {
+      if (!lyDo.trim()) {
+        messageApi.warning("Nhập lý do OT");
+        return;
+      }
+      setStep("preview");
+    }
+  };
+
+  const goBack = () => {
+    if (currentIndex > 0) setStep(allSteps[currentIndex - 1].key);
+  };
+
+  return (
+    <Space direction="vertical" size={18} style={{ width: "100%" }}>
+      {!openPeriod ? (
+        <Alert type="warning" showIcon message="Không có kỳ công đang mở" description="Chỉ đăng ký OT được khi có kỳ công OPEN cho tháng tương ứng." />
+      ) : (
+        <Alert type="info" showIcon message={`Kỳ công đang mở: tháng ${openPeriod.thang}/${openPeriod.nam}`} description="OT phải đăng ký cho ngày trong tương lai, thuộc tháng của kỳ đang mở." />
+      )}
+
+      <Steps size="small" current={currentIndex} items={allSteps} />
+
+      {step === "date" && (
+        <div style={{ maxWidth: 320 }}>
+          <Text strong>Ngày OT *</Text>
+          <DatePicker style={{ width: "100%", marginTop: 6 }} format="DD/MM/YYYY" value={ngay} disabledDate={disableOtDate} onChange={setNgay} disabled={!openPeriod} />
+        </div>
+      )}
+
+      {step === "time" && (
+        <div style={{ maxWidth: 400 }}>
+          <Text strong>Khung giờ OT *</Text>
+          <TimePicker.RangePicker style={{ width: "100%", marginTop: 6 }} format="HH:mm" minuteStep={5} value={khungGio as any} onChange={(v) => setKhungGio(v as [Dayjs, Dayjs] | null)} />
+        </div>
+      )}
+
+      {step === "type" && ngay && loaiOt && (
+        <Space direction="vertical" size={10}>
+          <Text>Ngày <strong>{ngay.format("DD/MM/YYYY")}</strong> được hệ thống tự phân loại là:</Text>
+          <Space>
+            <Text strong style={{ fontSize: 16 }}>{LOAI_OT_LABEL[loaiOt]}</Text>
+            {matchedConfig && <Text type="secondary">— hệ số {matchedConfig.he_so}</Text>}
+          </Space>
+          <Text type="secondary">Loại OT do hệ thống tự xác định theo ngày đăng ký, không thể chọn thủ công.</Text>
+        </Space>
+      )}
+
+      {step === "reason" && (
+        <div style={{ maxWidth: 480 }}>
+          <Text strong>Lý do OT *</Text>
+          <Input.TextArea rows={4} style={{ marginTop: 6 }} value={lyDo} onChange={(e) => setLyDo(e.target.value)} placeholder="Mô tả công việc cần hoàn thành ngoài giờ" />
+        </div>
+      )}
+
+      {step === "preview" && ngay && khungGio && (
+        <Descriptions bordered column={1}>
+          <Descriptions.Item label="Ngày OT">{ngay.format("DD/MM/YYYY")}</Descriptions.Item>
+          <Descriptions.Item label="Khung giờ">{khungGio[0].format("HH:mm")} - {khungGio[1].format("HH:mm")}</Descriptions.Item>
+          <Descriptions.Item label="Loại OT dự kiến">{loaiOt ? LOAI_OT_LABEL[loaiOt] : "--"}</Descriptions.Item>
+          <Descriptions.Item label="Lý do">{lyDo}</Descriptions.Item>
+        </Descriptions>
+      )}
+
+      <Row justify="space-between">
+        <Button icon={<LeftOutlined />} disabled={currentIndex === 0} onClick={goBack}>
+          Quay lại
+        </Button>
+        {step === "preview" ? (
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => setConfirmOpen(true)}>
+            Gửi đơn OT
+          </Button>
+        ) : (
+          <Button type="primary" icon={<RightOutlined />} disabled={!openPeriod} onClick={goNext}>
+            Tiếp tục
+          </Button>
+        )}
+      </Row>
+
+      <ConfirmationDialog
+        open={confirmOpen}
+        setOpen={setConfirmOpen}
+        isDark={isDark}
+        title="Xác nhận gửi đơn OT"
+        message="Sau khi gửi, bạn không thể sửa lại đơn này. Nếu bị từ chối, bạn có thể tạo đơn mới."
+        confirmText="Gửi"
+        loading={submitMutation.isPending}
+        onConfirm={() => submitMutation.mutate()}
+      />
+    </Space>
+  );
+}
+
+const otColumns: ColumnsType<DonOt> = [
+  { title: "Ngày OT", dataIndex: "ngay", render: (v) => dayjs(v).format("DD/MM/YYYY") },
+  { title: "Khung giờ", render: (_, r) => `${r.gio_bat_dau} - ${r.gio_ket_thuc}` },
+  { title: "Giờ đăng ký", dataIndex: "so_gio_dang_ky", render: (v) => `${v || 0}h` },
+  { title: "Loại OT", dataIndex: "loai_ot", render: (v: LoaiOt | null) => (v ? LOAI_OT_LABEL[v] : "--") },
+  { title: "Lý do", dataIndex: "ly_do", ellipsis: true },
+  { title: "Trạng thái", dataIndex: "trang_thai", render: (v) => <AttendanceStatusBadge kind="don-ot" value={v} /> },
+  { title: "Phản hồi", dataIndex: "phan_hoi", render: (v) => v || "--" },
+];
+
+function HistoryTab({ loading, items }: { loading: boolean; items: DonOt[] }) {
+  const sorted = [...items].sort((a, b) => dayjs(b.ngay).valueOf() - dayjs(a.ngay).valueOf());
+  return (
+    <Table<DonOt>
+      rowKey="id_don_ot"
+      loading={loading}
+      dataSource={sorted}
+      pagination={{ pageSize: 10 }}
+      scroll={{ x: 900 }}
+      locale={{ emptyText: <EmptyState message="Chưa có đơn OT nào" /> }}
+      columns={otColumns}
+    />
+  );
+}
+
+function TrackingTab({
+  isDark,
+  loading,
+  items,
+  onCreateNew,
+}: {
+  isDark: boolean;
+  loading: boolean;
+  items: DonOt[];
+  onCreateNew: () => void;
+}) {
+  const stats = useMemo(
+    () => ({
+      pending: items.filter((i) => i.trang_thai === "PENDING").length,
+      approved: items.filter((i) => i.trang_thai === "APPROVED").length,
+      rejected: items.filter((i) => i.trang_thai === "REJECTED").length,
+    }),
+    [items],
+  );
+  const pendingItems = items.filter((i) => i.trang_thai === "PENDING").sort((a, b) => dayjs(a.ngay).valueOf() - dayjs(b.ngay).valueOf());
+  const rejectedItems = items.filter((i) => i.trang_thai === "REJECTED").sort((a, b) => dayjs(b.ngay).valueOf() - dayjs(a.ngay).valueOf());
+
+  return (
+    <Space direction="vertical" size={18} style={{ width: "100%" }}>
+      <Row gutter={[16, 16]}>
+        <Col xs={24} md={8}><StatTile isDark={isDark} color="#d97706" icon={<ClockCircleOutlined />} title="Chờ duyệt" value={stats.pending} /></Col>
+        <Col xs={24} md={8}><StatTile isDark={isDark} color="#16a34a" icon={<CheckCircleOutlined />} title="Đã duyệt" value={stats.approved} /></Col>
+        <Col xs={24} md={8}><StatTile isDark={isDark} color="#dc2626" icon={<ClockCircleOutlined />} title="Từ chối" value={stats.rejected} /></Col>
+      </Row>
+
+      <div>
+        <Text strong>Đơn đang chờ duyệt</Text>
+        <Table<DonOt>
+          style={{ marginTop: 8 }}
+          rowKey="id_don_ot"
+          loading={loading}
+          dataSource={pendingItems}
+          pagination={false}
+          size="small"
+          locale={{ emptyText: <EmptyState message="Không có đơn nào đang chờ duyệt" /> }}
+          columns={otColumns.filter((c) => (c as any).dataIndex !== "phan_hoi")}
+        />
+      </div>
+
+      {rejectedItems.length > 0 && (
+        <div>
+          <Space align="center" style={{ marginBottom: 8 }}>
+            <Text strong>Đơn bị từ chối gần đây</Text>
+            <Button size="small" type="primary" icon={<PlusOutlined />} onClick={onCreateNew}>
+              Tạo đơn mới
+            </Button>
+          </Space>
+          <Table<DonOt>
+            rowKey="id_don_ot"
+            dataSource={rejectedItems.slice(0, 5)}
+            pagination={false}
+            size="small"
+            columns={otColumns}
+          />
+        </div>
+      )}
+    </Space>
   );
 }

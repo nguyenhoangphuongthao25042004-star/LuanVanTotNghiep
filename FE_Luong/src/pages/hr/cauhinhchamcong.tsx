@@ -1,11 +1,21 @@
-import { EditOutlined, PlusOutlined, ReloadOutlined } from "@ant-design/icons";
+import {
+  CheckCircleOutlined,
+  ClockCircleOutlined,
+  EditOutlined,
+  FieldTimeOutlined,
+  PlusOutlined,
+  ReloadOutlined,
+  SettingOutlined,
+} from "@ant-design/icons";
 import { Button, Card, Col, Empty, Form, Input, InputNumber, Row, Select, Space, Table, Tag, Typography, notification } from "antd";
 import { useEffect, useMemo, useState } from "react";
 import FormModalLayout from "../../components/common/bocucmodalbieumau";
 import { useTheme } from "../../context/giaodiencontext";
 import { AttendanceAPI } from "../../services/api.chamcong";
+import PageHeader from "../../components/common/PageHeader";
+import StatTile from "../../components/common/StatTile";
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 const statusColor: Record<string, string> = {
   HOAT_DONG: "green",
@@ -106,43 +116,32 @@ export default function HRChamCongConfigPage() {
     <div style={{ minHeight: "100vh", background: colors.page, padding: 24 }}>
       {contextHolder}
       <Space direction="vertical" size={16} style={{ width: "100%" }}>
-        <Card style={{ borderRadius: 8, borderColor: colors.border, background: colors.card }}>
-          <Row gutter={[16, 16]} align="middle" justify="space-between">
-            <Col>
-              <Title level={3} style={{ margin: 0, color: colors.text }}>Cấu hình chấm công</Title>
-              <Text style={{ color: colors.sub }}>Thiết lập giờ hành chính, khung nửa ngày, ngưỡng tính công và phút cho phép đi muộn.</Text>
-            </Col>
-            <Col>
-              <Space wrap>
-                <Button icon={<ReloadOutlined />} onClick={fetchData}>Tải lại</Button>
-                <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>Thêm ca</Button>
-              </Space>
-            </Col>
-          </Row>
-        </Card>
+        <PageHeader
+          isDark={isDark}
+          icon={<SettingOutlined />}
+          title="Cấu hình chấm công"
+          subtitle="Thiết lập giờ hành chính, khung nửa ngày, ngưỡng tính công và phút cho phép đi muộn."
+          extra={
+            <Space wrap>
+              <Button icon={<ReloadOutlined />} onClick={fetchData}>Tải lại</Button>
+              <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>Thêm ca</Button>
+            </Space>
+          }
+        />
 
         <Row gutter={[16, 16]}>
           <Col xs={24} md={8}>
-            <Card style={{ borderRadius: 8 }}>
-              <Text type="secondary">Ca đang áp dụng</Text>
-              <Title level={4} style={{ margin: "4px 0 0" }}>{activeShift?.ten_ca || "--"}</Title>
-            </Card>
+            <StatTile isDark={isDark} color="#2563eb" icon={<ClockCircleOutlined />} title="Ca đang áp dụng" value={activeShift?.ten_ca || "--"} />
           </Col>
           <Col xs={24} md={8}>
-            <Card style={{ borderRadius: 8 }}>
-              <Text type="secondary">Ngưỡng 1 công</Text>
-              <Title level={4} style={{ margin: "4px 0 0" }}>{activeShift?.nguong_tinh_mot_cong ?? "--"} giờ</Title>
-            </Card>
+            <StatTile isDark={isDark} color="#0d9488" icon={<CheckCircleOutlined />} title="Ngưỡng 1 công" value={activeShift?.nguong_tinh_mot_cong ?? "--"} suffix="giờ" />
           </Col>
           <Col xs={24} md={8}>
-            <Card style={{ borderRadius: 8 }}>
-              <Text type="secondary">Ngưỡng nửa công</Text>
-              <Title level={4} style={{ margin: "4px 0 0" }}>{activeShift?.nguong_tinh_nua_cong ?? "--"} giờ</Title>
-            </Card>
+            <StatTile isDark={isDark} color="#7c3aed" icon={<FieldTimeOutlined />} title="Ngưỡng nửa công" value={activeShift?.nguong_tinh_nua_cong ?? "--"} suffix="giờ" />
           </Col>
         </Row>
 
-        <Card title="Danh sách ca làm việc" style={{ borderRadius: 8, borderColor: colors.border, background: colors.card }}>
+        <Card title="Danh sách ca làm việc" style={{ borderRadius: 18, borderColor: colors.border, background: colors.card }}>
           <Table
             rowKey="ma_ca"
             loading={loading}

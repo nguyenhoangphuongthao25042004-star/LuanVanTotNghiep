@@ -8,20 +8,19 @@ import {
   Row,
   Select,
   Space,
-  Statistic,
   Table,
   Tag,
-  Typography,
   message,
 } from "antd";
-import { EyeOutlined, FileTextOutlined, ReloadOutlined } from "@ant-design/icons";
+import { ApartmentOutlined, CalendarOutlined, CheckCircleOutlined, EyeOutlined, FileTextOutlined, ReloadOutlined } from "@ant-design/icons";
 import { useEffect, useMemo, useState } from "react";
 import FormModalLayout from "../../components/common/bocucmodalbieumau";
 import { useTheme } from "../../context/giaodiencontext";
 import { GetData_PB } from "../../services/api.HR.PB";
 import { P3API } from "../../services/api.p3";
+import PageHeader from "../../components/common/PageHeader";
+import StatTile from "../../components/common/StatTile";
 
-const { Title, Text } = Typography;
 const money = (v?: number) => new Intl.NumberFormat("vi-VN").format(Number(v || 0));
 
 export default function HRP3KpiPage() {
@@ -90,28 +89,19 @@ export default function HRP3KpiPage() {
     <div style={{ minHeight: "100vh", background: colors.page, padding: 24 }}>
       {contextHolder}
       <Space direction="vertical" size={18} style={{ width: "100%" }}>
-        <Card style={{ borderRadius: 20, border: `1px solid ${colors.border}`, background: colors.card }}>
-          <Row justify="space-between" align="middle" gutter={[16, 16]}>
-            <Col>
-              <Space size={14}>
-                <div style={{ width: 54, height: 54, borderRadius: 14, display: "grid", placeItems: "center", background: "#2563eb", color: "#fff", fontSize: 22 }}>
-                  <FileTextOutlined />
-                </div>
-                <Space direction="vertical" size={2}>
-                  <Title level={3} style={{ margin: 0, color: colors.text }}>Kết quả KPI P3 cuối tháng</Title>
-                  <Text style={{ color: colors.sub }}>HR xem danh sách KPI P3 đã chấm theo từng phòng ban và từng nhân viên.</Text>
-                </Space>
-              </Space>
-            </Col>
-            <Col><Button icon={<ReloadOutlined />} onClick={fetchData}>Tải lại</Button></Col>
-          </Row>
-        </Card>
+        <PageHeader
+          isDark={isDark}
+          icon={<FileTextOutlined />}
+          title="Kết quả KPI P3 cuối tháng"
+          subtitle="HR xem danh sách KPI P3 đã chấm theo từng phòng ban và từng nhân viên."
+          extra={<Button icon={<ReloadOutlined />} onClick={fetchData}>Tải lại</Button>}
+        />
 
         <Row gutter={[16, 16]}>
-          <Col xs={24} md={6}><Card style={{ borderRadius: 18, background: colors.card }}><Statistic title="Phòng ban" value={stats.departments} /></Card></Col>
-          <Col xs={24} md={6}><Card style={{ borderRadius: 18, background: colors.card }}><Statistic title="Tháng" value={`${filters.thang}/${filters.nam}`} /></Card></Col>
-          <Col xs={24} md={6}><Card style={{ borderRadius: 18, background: colors.card }}><Statistic title="Đã chấm tháng" value={stats.evaluated} /></Card></Col>
-          <Col xs={24} md={6}><Card style={{ borderRadius: 18, background: colors.card }}><Statistic title="Tổng P3" value={money(stats.totalP3)} suffix="VND" /></Card></Col>
+          <Col xs={24} md={6}><StatTile isDark={isDark} color="#2563eb" icon={<ApartmentOutlined />} title="Phòng ban" value={stats.departments} /></Col>
+          <Col xs={24} md={6}><StatTile isDark={isDark} color="#7c3aed" icon={<CalendarOutlined />} title="Tháng" value={`${filters.thang}/${filters.nam}`} /></Col>
+          <Col xs={24} md={6}><StatTile isDark={isDark} color="#16a34a" icon={<CheckCircleOutlined />} title="Đã chấm tháng" value={stats.evaluated} /></Col>
+          <Col xs={24} md={6}><StatTile isDark={isDark} color="#d97706" icon={<FileTextOutlined />} title="Tổng P3" value={money(stats.totalP3)} suffix="VND" /></Col>
         </Row>
 
         <Card style={{ borderRadius: 20, border: `1px solid ${colors.border}`, background: colors.card }}>

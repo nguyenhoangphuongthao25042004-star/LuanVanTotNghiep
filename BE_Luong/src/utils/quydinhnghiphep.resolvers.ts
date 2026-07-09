@@ -151,14 +151,5 @@ export const matchDieuKien = (
 export const isLoaiNghiPhepNam = (maLoai?: string | null) =>
   String(maLoai || "").toUpperCase() === "NAM";
 
-export const isLoaiNghiViecRieng = (maLoai?: string | null) =>
-  String(maLoai || "").toUpperCase() === "VIEC_RIENG";
-
 export const isLoaiNghiOmDau = (maLoai?: string | null) =>
   String(maLoai || "").toUpperCase() === "OM_DAU";
-
-export const isLoaiNghiDuongSucOm = (maLoai?: string | null) =>
-  String(maLoai || "").toUpperCase() === "DUONG_SUC_SAU_OM";
-
-export const isLoaiNghiDuongSucTs = (maLoai?: string | null) =>
-  String(maLoai || "").toUpperCase() === "DUONG_SUC_SAU_THAI_SAN";

@@ -30,6 +30,7 @@ const toResponse = (item: any) => ({
     : null,
   tu_ngay: formatDateOutput(item.tu_ngay),
   den_ngay: formatDateOutput(item.den_ngay),
+  buoi_nghi: item.buoi_nghi ?? null,
   so_ngay_yeu_cau: Number(item.so_ngay_yeu_cau),
   so_ngay_duyet:
     item.so_ngay_duyet === null || item.so_ngay_duyet === undefined
@@ -49,6 +50,7 @@ const toResponse = (item: any) => ({
   muc_huong_luong: item.muc_huong_luong ?? null,
   nhom_dieu_kien: item.nhom_dieu_kien ?? null,
   ly_do: item.ly_do,
+  tep_dinh_kem: item.tep_dinh_kem ?? null,
   cccd_nguoi_tao: item.cccd_nguoi_tao || item.cccd_nv,
   tao_thay: Boolean(item.tao_thay),
   ly_do_tao_thay: item.ly_do_tao_thay || null,
@@ -60,6 +62,15 @@ const toResponse = (item: any) => ({
     : item.nguoi_duyet,
   ngay_duyet: formatDateOutput(item.ngay_duyet),
   ghi_chu_duyet: item.ghi_chu_duyet,
+  // Two-step approval — buoc 1: Truong phong
+  nguoi_quan_ly_duyet: item.nguoi_quan_ly_duyet_nhan_vien
+    ? {
+        cccd: item.nguoi_quan_ly_duyet_nhan_vien.cccd,
+        ho_ten: item.nguoi_quan_ly_duyet_nhan_vien.ho_ten,
+      }
+    : item.cccd_quan_ly_duyet,
+  ngay_quan_ly_duyet: formatDateOutput(item.ngay_quan_ly_duyet),
+  ghi_chu_quan_ly_duyet: item.ghi_chu_quan_ly_duyet,
   trang_thai: item.trang_thai,
 });
 
@@ -88,6 +99,7 @@ const toCreate = (body: any, computed: any) => ({
   id_doi_tuong_nghi: body.id_doi_tuong_nghi || null,
   tu_ngay: parseDateInput(body.tu_ngay),
   den_ngay: computed.den_ngay,
+  buoi_nghi: body.buoi_nghi ? String(body.buoi_nghi).toUpperCase() : null,
   so_ngay_yeu_cau: computed.so_ngay_yeu_cau,
   tuoi_thai: computed.tuoi_thai ?? null,
   lan_kham_thai: computed.lan_kham_thai ?? null,
@@ -99,6 +111,7 @@ const toCreate = (body: any, computed: any) => ({
   muc_huong_luong: computed.muc_huong_luong || null,
   nhom_dieu_kien: computed.nhom_dieu_kien || null,
   ly_do: body.ly_do || null,
+  tep_dinh_kem: body.tep_dinh_kem || null,
   cccd_nguoi_tao: body.cccd_nguoi_tao || body.cccd_nv,
   tao_thay: Boolean(body.tao_thay),
   ly_do_tao_thay: body.ly_do_tao_thay || null,

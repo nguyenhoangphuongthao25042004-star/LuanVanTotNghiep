@@ -10,9 +10,7 @@ import {
 
 /**
  * Lấy options loại nghỉ phép cho NV — mở rộng với:
- *   - chinh_sach_phu_hop (tier matching employee)
- *   - ds_ly_do (cho dropdown VR/DS_OM/DS_TS/CON_OM)
- *   - om_da_nghi_trong_nam (cho cross-check DS_OM)
+ *   - chinh_sach_phu_hop (tier matching employee, cho phép năm/ốm)
  *   - kham_thai_da_dung (cho KHAM_THAI)
  */
 export const getLeaveOptionsForEmployee = async (user: any = {}, filters: any = {}) => {
@@ -28,10 +26,6 @@ export const getLeaveOptionsForEmployee = async (user: any = {}, filters: any = 
 
   const annualTier = resolveAnnualLeaveBase(employee);
   const sickTier = resolveSickLeaveBase(employee);
-  const sickDays = await donnghiphepRepository.countApprovedSickDaysByEmployeeInYear(
-    user.cccd,
-    nam,
-  );
   const khamThaiDaDung = await donnghiphepRepository.countApprovedKhamThaiByEmployee(
     user.cccd,
     nam,
@@ -69,8 +63,6 @@ export const getLeaveOptionsForEmployee = async (user: any = {}, filters: any = 
       loai_route: loaiRoute,
       kham_thai_da_dung: isThaiSan ? khamThaiDaDung : 0,
       kham_thai_toi_da: isThaiSan ? 5 : 0,
-      om_da_nghi_trong_nam: loaiRoute === "DUONG_SUC_SAU_OM" ? sickDays : 0,
-      om_can_thiet_de_duong_suc: 30,
       han_muc: hanMuc
         ? {
             id_han_muc: hanMuc.id_han_muc,

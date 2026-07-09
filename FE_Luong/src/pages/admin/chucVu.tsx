@@ -8,13 +8,9 @@ import {
 
 import {
   Button,
-  Card,
   Col,
   Form,
   Row,
-  Space,
-  Statistic,
-  Typography,
 } from "antd";
 
 import { useEffect, useState } from "react";
@@ -24,9 +20,8 @@ import { useTheme } from "../../context/giaodiencontext";
 import TableCVu from "../../components/admin/CVu/tableCVu";
 import API from "../../services/api";
 import ModalCVu from "../../components/admin/CVu/modalCVu";
-
-const { Title, Text } = Typography;
-
+import PageHeader from "../../components/common/PageHeader";
+import StatTile from "../../components/common/StatTile";
 
 
 export default function QuanLyChucVu() {
@@ -180,68 +175,13 @@ export default function QuanLyChucVu() {
 
       {/* HEADER */}
 
-      <Card
-        style={{
-          ...glassCard,
-
-          borderRadius: 32,
-
-          marginBottom: 20,
-        }}
-      >
-        <Row justify="space-between" align="middle" gutter={[20, 20]}>
-          <Col>
-            <Space size={18}>
-              <div
-                style={{
-                  width: 82,
-
-                  height: 82,
-
-                  borderRadius: 28,
-
-                  background: "linear-gradient(135deg,#2563eb,#7c3aed)",
-
-                  display: "flex",
-
-                  alignItems: "center",
-
-                  justifyContent: "center",
-
-                  color: "#fff",
-
-                  fontSize: 34,
-                }}
-              >
-                <UserSwitchOutlined />
-              </div>
-
-              <div>
-                <Title
-                  level={2}
-                  style={{
-                    margin: 0,
-
-                    color: textColor,
-                  }}
-                >
-                  Quản lý chức vụ
-                </Title>
-
-                <Text
-                  style={{
-                    color: subText,
-
-                    fontSize: 15,
-                  }}
-                >
-                  Chức vụ trong hệ thống quản trị
-                </Text>
-              </div>
-            </Space>
-          </Col>
-
-          <Col>
+      <div style={{ marginBottom: 20 }}>
+        <PageHeader
+          isDark={isDark}
+          icon={<UserSwitchOutlined />}
+          title="Quản lý chức vụ"
+          subtitle="Chức vụ trong hệ thống quản trị"
+          extra={
             <Button
               type="primary"
               size="large"
@@ -259,9 +199,9 @@ export default function QuanLyChucVu() {
             >
               Thêm chức vụ
             </Button>
-          </Col>
-        </Row>
-      </Card>
+          }
+        />
+      </div>
 
       {/* STATS */}
 
@@ -278,6 +218,8 @@ export default function QuanLyChucVu() {
             value: 24,
 
             icon: <AppstoreOutlined />,
+
+            color: "#2563eb",
           },
 
           {
@@ -286,6 +228,8 @@ export default function QuanLyChucVu() {
             value: 19,
 
             icon: <CheckCircleOutlined />,
+
+            color: "#0d9488",
           },
 
           {
@@ -294,6 +238,8 @@ export default function QuanLyChucVu() {
             value: 82,
 
             icon: <TeamOutlined />,
+
+            color: "#7c3aed",
           },
 
           {
@@ -302,22 +248,18 @@ export default function QuanLyChucVu() {
             value: 12,
 
             icon: <UserSwitchOutlined />,
+
+            color: "#d97706",
           },
         ].map((item, index) => (
           <Col xs={24} sm={12} xl={6} key={index}>
-            <Card
-              style={{
-                ...glassCard,
-
-                borderRadius: 24,
-              }}
-            >
-              <Statistic
-                title={item.title}
-                value={item.value}
-                prefix={item.icon}
-              />
-            </Card>
+            <StatTile
+              isDark={isDark}
+              color={item.color}
+              icon={item.icon}
+              title={item.title}
+              value={item.value}
+            />
           </Col>
         ))}
       </Row>

@@ -1,42 +1,37 @@
 import {
+  Alert,
   Button,
   Card,
   Col,
   Descriptions,
-  Empty,
   Form,
   Input,
   InputNumber,
   Row,
   Space,
   Table,
-  Tag,
-  Typography,
   message,
 } from "antd";
-import { EyeOutlined, ReloadOutlined, SendOutlined } from "@ant-design/icons";
+import {
+  EyeOutlined,
+  ReloadOutlined,
+  SendOutlined,
+  TrophyOutlined,
+  CalendarOutlined,
+  CheckCircleOutlined,
+  WalletOutlined,
+} from "@ant-design/icons";
 import { useEffect, useMemo, useState } from "react";
 import FormModalLayout from "../../components/common/bocucmodalbieumau";
 import { useTheme } from "../../context/giaodiencontext";
 import { P3API } from "../../services/api.p3";
+import PageHeader from "../../components/common/PageHeader";
+import StatTile from "../../components/common/StatTile";
+import StatusBadge from "../../components/common/StatusBadge";
+import EmptyState from "../../components/common/EmptyState";
+import { getP3StatusKey, p3StatusColorMap, p3StatusLabelMap } from "../../types/p3";
 
-const { Title, Text } = Typography;
 const money = (v?: number) => new Intl.NumberFormat("vi-VN").format(Number(v || 0));
-
-const statusLabel: Record<string, string> = {
-  PUBLICIZED: "Đã công khai",
-  DEPARTMENT_LOCKED: "Đã chốt phòng ban",
-  SUBMITTED: "Đã gửi BGĐ",
-  LOCKED: "Đã khóa",
-};
-
-const statusColor: Record<string, string> = {
-  PUBLICIZED: "blue",
-  DEPARTMENT_LOCKED: "purple",
-  SUBMITTED: "gold",
-  LOCKED: "green",
-};
-const visibleStatuses = ["PUBLICIZED", "DEPARTMENT_LOCKED", "SUBMITTED", "LOCKED"];
 
 export default function EmployeeP3KpiPage() {
   const { isDark } = useTheme();
@@ -53,8 +48,6 @@ export default function EmployeeP3KpiPage() {
     page: isDark ? "#0f172a" : "#f5f7fb",
     card: isDark ? "#1e293b" : "#ffffff",
     border: isDark ? "#334155" : "#e5e7eb",
-    text: isDark ? "#f8fafc" : "#0f172a",
-    sub: isDark ? "#94a3b8" : "#64748b",
   };
 
   const current = useMemo(() => items[0], [items]);
@@ -62,8 +55,10 @@ export default function EmployeeP3KpiPage() {
   const fetchData = async () => {
     setLoading(true);
     try {
+      // Backend đã tự lọc chỉ trả về KPI của chính mình ở trạng thái APPROVED/LOCKED — không
+      // cần FE tự đoán trạng thái nào "được xem" như bản cũ.
       const res = await P3API.listGanKpi(filters);
-      setItems((res.data?.data || []).filter((item: any) => visibleStatuses.includes(item.trang_thai)));
+      setItems(res.data?.data || []);
     } catch (error: any) {
       messageApi.error(error.response?.data?.message || "Không tải được KPI P3 của bạn");
     } finally {
@@ -105,8 +100,8 @@ export default function EmployeeP3KpiPage() {
   };
 
   const openFeedback = async (record: any) => {
-    if (record.trang_thai !== "PUBLICIZED") {
-      messageApi.info("Chỉ phản hồi KPI khi trưởng phòng vừa công khai kết quả");
+    if (record.trang_thai !== "LOCKED") {
+      messageApi.info("Chỉ gửi phản hồi khi KPI đã hoàn thành (đã chấm điểm)");
       return;
     }
     await openDetail(record);
@@ -117,52 +112,54 @@ export default function EmployeeP3KpiPage() {
     <div style={{ minHeight: "100vh", background: colors.page, padding: 24 }}>
       {contextHolder}
       <Space direction="vertical" size={18} style={{ width: "100%" }}>
-        <Card style={{ borderRadius: 20, border: `1px solid ${colors.border}`, background: colors.card }}>
-          <Row justify="space-between" align="middle" gutter={[16, 16]}>
-            <Col>
-              <Title level={3} style={{ margin: 0, color: colors.text }}>KPI P3 của tôi</Title>
-              <Text style={{ color: colors.sub }}>KPI chỉ hiển thị khi trưởng phòng đã công khai kết quả hoặc các bước sau đó đã chốt/gửi/khóa.</Text>
-            </Col>
-            <Col>
-              <Space wrap>
-                <InputNumber min={2000} max={2200} value={filters.nam} onChange={(v) => setFilters((p: any) => ({ ...p, nam: v }))} />
-                <InputNumber min={1} max={12} value={filters.thang} onChange={(v) => setFilters((p: any) => ({ ...p, thang: v }))} />
-                <Button icon={<ReloadOutlined />} onClick={fetchData}>Tải lại</Button>
-              </Space>
-            </Col>
-          </Row>
-        </Card>
+        <PageHeader
+          isDark={isDark}
+          icon={<TrophyOutlined />}
+          title="KPI P3 của tôi"
+          subtitle="Xem KPI đã được Giám đốc duyệt và theo dõi tiến độ. Không thể tự sửa KPI."
+          extra={
+            <Space wrap>
+              <InputNumber min={2000} max={2200} value={filters.nam} onChange={(v) => setFilters((p: any) => ({ ...p, nam: v }))} />
+              <InputNumber min={1} max={12} value={filters.thang} onChange={(v) => setFilters((p: any) => ({ ...p, thang: v }))} />
+              <Button icon={<ReloadOutlined />} onClick={fetchData}>Tải lại</Button>
+            </Space>
+          }
+        />
 
         <Row gutter={[16, 16]}>
-          <Col xs={24} md={6}><Card style={{ borderRadius: 18, background: colors.card }}><Text>Tháng</Text><Title level={4}>{filters.thang}/{filters.nam}</Title></Card></Col>
-          <Col xs={24} md={6}><Card style={{ borderRadius: 18, background: colors.card }}><Text>Trạng thái</Text><Title level={4}>{statusLabel[current?.trang_thai] || "Chưa hiển thị"}</Title></Card></Col>
-          <Col xs={24} md={6}><Card style={{ borderRadius: 18, background: colors.card }}><Text>Điểm KPI</Text><Title level={4}>{current?.tong_diem ?? "--"}</Title></Card></Col>
-          <Col xs={24} md={6}><Card style={{ borderRadius: 18, background: colors.card }}><Text>P3 thực nhận</Text><Title level={4}>{money(current?.luong_p3_thuc_nhan)} VND</Title></Card></Col>
+          <Col xs={24} md={6}><StatTile isDark={isDark} color="#2563eb" icon={<CalendarOutlined />} title="Tháng" value={`${filters.thang}/${filters.nam}`} /></Col>
+          <Col xs={24} md={6}>
+            <StatTile
+              isDark={isDark}
+              color="#0d9488"
+              icon={<CheckCircleOutlined />}
+              title="Trạng thái"
+              value={current ? p3StatusLabelMap[getP3StatusKey(current)] : "Chưa có KPI"}
+            />
+          </Col>
+          <Col xs={24} md={6}><StatTile isDark={isDark} color="#7c3aed" icon={<TrophyOutlined />} title="Điểm KPI" value={current?.tong_diem ?? "--"} /></Col>
+          <Col xs={24} md={6}><StatTile isDark={isDark} color="#d97706" icon={<WalletOutlined />} title="P3 thực nhận" value={`${money(current?.luong_p3_thuc_nhan)} VND`} /></Col>
         </Row>
 
         <Card style={{ borderRadius: 20, border: `1px solid ${colors.border}`, background: colors.card }}>
-          {items.some((item) => item.trang_thai === "PUBLICIZED") ? (
-            <Alert
-              showIcon
-              type="warning"
-              message="KPI đang trong thời gian công khai chờ phản hồi"
-              description="Bạn có thể xem kết quả KPI của mình và gửi phản hồi trực tiếp cho trưởng phòng trước khi phòng ban chốt KPI."
-              style={{ marginBottom: 16 }}
-            />
-          ) : null}
           <Table
             rowKey="id"
             loading={loading}
             dataSource={items}
-            locale={{ emptyText: <Empty description="Chưa có KPI P3 được công khai trong tháng này" /> }}
+            locale={{ emptyText: <EmptyState message="Chưa có KPI nào cho tháng này" description="KPI chỉ xuất hiện sau khi Giám đốc duyệt." /> }}
             scroll={{ x: 900 }}
             columns={[
               { title: "Nhân viên", dataIndex: "ten_nhan_vien" },
-              { title: "Phòng ban", dataIndex: "ten_phong_ban" },
-              { title: "Chức vụ", dataIndex: "nhan_vien_chuc_vu" },
+              { title: "Phòng ban", dataIndex: "nhan_vien_phong_ban", render: (v) => v || "--" },
+              { title: "Chức vụ", dataIndex: "nhan_vien_chuc_vu", render: (v) => v || "--" },
               { title: "Điểm", dataIndex: "tong_diem", render: (v) => v ?? "--" },
               { title: "P3 thực nhận", dataIndex: "luong_p3_thuc_nhan", render: (v) => `${money(v)} VND` },
-              { title: "Trạng thái", dataIndex: "trang_thai", render: (v) => <Tag color={statusColor[v]}>{statusLabel[v] || v}</Tag> },
+              {
+                title: "Trạng thái",
+                render: (_, record) => (
+                  <StatusBadge value={getP3StatusKey(record)} labelMap={p3StatusLabelMap} colorMap={p3StatusColorMap} />
+                ),
+              },
               {
                 title: "Thao tác",
                 fixed: "right",
@@ -170,7 +167,7 @@ export default function EmployeeP3KpiPage() {
                 render: (_, record) => (
                   <Space>
                     <Button icon={<EyeOutlined />} onClick={() => openDetail(record)}>Xem</Button>
-                    <Button type="primary" icon={<SendOutlined />} disabled={record.trang_thai !== "PUBLICIZED"} onClick={() => openFeedback(record)}>
+                    <Button type="primary" icon={<SendOutlined />} disabled={record.trang_thai !== "LOCKED"} onClick={() => openFeedback(record)}>
                       Phản hồi
                     </Button>
                   </Space>
@@ -187,8 +184,8 @@ export default function EmployeeP3KpiPage() {
         isDark={isDark}
         title="Chi tiết KPI P3 của tôi"
         width={900}
-        onSubmit={() => detail?.trang_thai === "PUBLICIZED" ? setFeedbackOpen(true) : setDetailOpen(false)}
-        submitText={detail?.trang_thai === "PUBLICIZED" ? "Phản hồi" : "Đóng"}
+        onSubmit={() => (detail?.trang_thai === "LOCKED" ? setFeedbackOpen(true) : setDetailOpen(false))}
+        submitText={detail?.trang_thai === "LOCKED" ? "Phản hồi" : "Đóng"}
       >
         <Descriptions bordered size="small" column={2} style={{ marginBottom: 16 }}>
           <Descriptions.Item label="Nhân viên">{detail?.ten_nhan_vien}</Descriptions.Item>
@@ -196,12 +193,12 @@ export default function EmployeeP3KpiPage() {
           <Descriptions.Item label="Điểm KPI">{detail?.tong_diem ?? "--"}</Descriptions.Item>
           <Descriptions.Item label="P3 thực nhận">{money(detail?.luong_p3_thuc_nhan)} VND</Descriptions.Item>
         </Descriptions>
-        {detail?.trang_thai === "PUBLICIZED" ? (
+        {detail?.trang_thai === "LOCKED" ? (
           <Alert
             showIcon
             type="warning"
-            message="KPI đang chờ phản hồi"
-            description="Nếu không đồng ý với mức độ hoàn thành, điểm KPI hoặc hệ số KPI, hãy bấm Phản hồi để gửi kiến nghị cho trưởng phòng."
+            message="KPI đã hoàn thành"
+            description="Nếu không đồng ý với điểm đạt hoặc kết quả, hãy bấm Phản hồi để gửi kiến nghị cho trưởng phòng."
             style={{ marginBottom: 16 }}
           />
         ) : null}
@@ -212,27 +209,27 @@ export default function EmployeeP3KpiPage() {
           columns={[
             { title: "KPI", dataIndex: "ten_kpi_snapshot" },
             { title: "Trọng số", dataIndex: "trong_so_snapshot", render: (v) => `${v || 0}%` },
-            { title: "Target", dataIndex: "diem_target" },
+            { title: "Chỉ tiêu", dataIndex: "diem_target" },
             { title: "Điểm đạt", dataIndex: "diem_dat", render: (v) => v ?? "--" },
             { title: "Ghi chú", dataIndex: "ghi_chu", render: (v) => v || "--" },
           ]}
         />
-        {Array.isArray(detail?.phan_hoi) || Array.isArray(detail?.feedbacks) ? (
-          <Card title="Phản hồi KPI của tôi" style={{ marginTop: 16, borderRadius: 8 }}>
+        {Array.isArray(detail?.phan_hoi) && (
+          <Card title="Phản hồi KPI của tôi" style={{ marginTop: 16, borderRadius: 18 }}>
             <Table
-              rowKey={(row: any) => row.id_phan_hoi || row.id}
+              rowKey={(row: any) => row.id_phan_hoi}
               size="small"
               pagination={false}
-              dataSource={detail?.phan_hoi || detail?.feedbacks || []}
-              locale={{ emptyText: <Empty description="Chưa có phản hồi KPI" /> }}
+              dataSource={detail?.phan_hoi || []}
+              locale={{ emptyText: <EmptyState message="Chưa có phản hồi KPI" /> }}
               columns={[
                 { title: "Nội dung", dataIndex: "noi_dung", ellipsis: true },
-                { title: "Trạng thái", dataIndex: "trang_thai", render: (value) => <Tag color={statusColor[value]}>{value}</Tag> },
+                { title: "Trạng thái", dataIndex: "trang_thai" },
                 { title: "Trưởng phòng phản hồi", dataIndex: "phan_hoi_quan_ly", ellipsis: true, render: (value) => value || "--" },
               ]}
             />
           </Card>
-        ) : null}
+        )}
       </FormModalLayout>
 
       <FormModalLayout open={feedbackOpen} setOpen={setFeedbackOpen} isDark={isDark} title="Phản hồi KPI P3" width={640} loading={loading} onSubmit={() => form.submit()} submitText="Gửi phản hồi">

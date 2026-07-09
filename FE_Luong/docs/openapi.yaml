@@ -1,0 +1,1732 @@
+openapi: 3.1.0
+
+info:
+  title: Employee Evaluation API (P2 - Pay for Person)
+  version: "1.0.0"
+  description: |
+    API for the Employee Evaluation module of the 3P Payroll System.
+
+    This module manages the full competency-evaluation lifecycle used to compute the
+    "P2" (pay-for-person) component of an employee's salary:
+
+    - HR defines **Evaluation Templates** (a reusable set of weighted competencies).
+    - HR creates an **Evaluation Period** against a template, scoped to departments/positions.
+    - HR generates the **Employee List** (a snapshot of in-scope employees, their department,
+      position, and resolved Direct Manager). Employees with no resolvable manager are marked
+      `INVALID` and excluded from form generation.
+    - HR generates one **Evaluation Form** per valid employee, snapshotting the template's
+      competencies/weights and the employee's current P1 salary and max P2 salary.
+    - The employee performs a **Self Evaluation**, then the Direct Manager performs the
+      **Manager Evaluation**. Only the manager's scores feed the final score formula; the
+      employee's self-evaluation scores are stored for reference/transparency only.
+    - HR **Calculates** the final score (percentage-of-max, weighted by competency), derives a
+      rating, and computes the P2 payout, then **Publishes** the result.
+    - The employee may submit **Feedback** on a published result. HR reviews it: accepting a
+      feedback item reopens the form for re-evaluation; rejecting it leaves the form untouched.
+    - Once every form in a period is published (or already locked) and no feedback is pending,
+      HR can **Lock** the period, which cascades to lock every form in it.
+
+    This documentation describes only endpoints that exist in the current implementation
+    (`src/routes/danhGiaNangLucRoutes.ts`, `src/controllers/danhGiaNangLucController.ts`,
+    `src/services/danhGiaNangLucService.ts`). No endpoint, field, or business rule described
+    here is speculative.
+
+    ### Two response shapes exist in this API
+
+    1. **Auth middleware failures** (missing/invalid/expired token, or role not permitted) are
+       written directly by Express middleware, **before** the controller runs:
+       `{ "error": "<message>" }` — note: no `success` field, no error code.
+    2. **Everything else** (business rules, validation, not-found, scope checks) goes through a
+       shared controller error handler:
+       `{ "success": false, "message": "<message>" }` — plus an internal error identifier
+       (documented per-endpoint below) that the message text maps to. The identifier itself is
+       **not** returned in the JSON body — only the human-readable Vietnamese message is. This
+       documentation lists the identifier next to each case purely so client developers can
+       tell error cases apart deterministically (by comparing HTTP status + exact message
+       string), since the implementation does not emit a machine-readable `code` field.
+
+    There is no separate, generic `VALIDATION_ERROR` code in the implementation: field-level
+    validation failures (e.g. "Tên mẫu đánh giá không được để trống") are thrown as plain
+    `Error` objects and fall through to the same `{ success: false, message }` shape with
+    HTTP 400, using the literal validation message as `message`.
+
+servers:
+  - url: http://localhost:4000/api
+    description: Local development server (matches `app.use("/api", router)` in the codebase)
+
+tags:
+  - name: Evaluation Template
+    description: >-
+      Supporting resource referenced by Evaluation Period (`id_mau`). Not part of the original
+      3-tag grouping requested, but included because it is a real, implemented resource with
+      its own endpoints and no evaluation period can be created without one.
+  - name: Evaluation Period
+    description: HR-managed evaluation period lifecycle (DRAFT → ... → LOCKED).
+  - name: Evaluation Form
+    description: Per-employee evaluation form lifecycle (self/manager evaluation, calculate, publish, reopen).
+  - name: Feedback
+    description: Employee feedback on published results, and HR's review of that feedback.
+
+security:
+  - bearerAuth: []
+
+paths:
+  /evaluation-templates:
+    get:
+      operationId: getAllEvaluationTemplates
+      tags: [Evaluation Template]
+      summary: List all evaluation templates
+      description: Returns every evaluation template with its competency/weight breakdown.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: List of templates.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/EvaluationTemplateResponse" }
+              example:
+                success: true
+                data:
+                  - id: "MAUIT01"
+                    ten_mau: "Mau danh gia nang luc IT Q3"
+                    mo_ta: "Mau test"
+                    yeu_cau_nhan_xet_quan_ly: true
+                    trang_thai: "hoat_dong"
+                    created_at: "2026-07-03T10:14:56.163Z"
+                    updated_at: "2026-07-03T10:14:56.163Z"
+                    chi_tiet:
+                      - id: "CM33669C76A6F43"
+                        id_tieu_chi: "TC_P2_01"
+                        ten_tieu_chi: "Năng lực chuyên môn"
+                        trong_so: 40
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+      x-required-role: "admin, hr"
+    post:
+      operationId: createEvaluationTemplate
+      tags: [Evaluation Template]
+      summary: Create an evaluation template
+      description: >-
+        Creates a template with its competency weights. Weights must sum to exactly 100
+        (tolerance 0.001). Each competency (`id_tieu_chi`) must already exist in the
+        competency catalog (`danh_muc_tieu_chi`) and may appear at most once in the template.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateEvaluationTemplateDto" }
+            example:
+              id: "MAUIT01"
+              ten_mau: "Mau danh gia nang luc IT Q3"
+              mo_ta: "Mau test"
+              yeu_cau_nhan_xet_quan_ly: true
+              tieu_chi:
+                - id_tieu_chi: "TC_P2_01"
+                  trong_so: 40
+                - id_tieu_chi: "TC_P2_02"
+                  trong_so: 30
+                - id_tieu_chi: "TC_P2_03"
+                  trong_so: 30
+      responses:
+        "201":
+          description: Template created.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  message: { type: string, example: "Tạo mẫu đánh giá thành công" }
+                  data: { $ref: "#/components/schemas/EvaluationTemplateResponse" }
+        "400":
+          description: >-
+            Validation error, duplicate id/name, or unknown competency. See Error Codes:
+            DUPLICATE_ID, DUPLICATE_NAME, TIEU_CHI_NOT_FOUND, or a raw validation message.
+          content:
+            application/json:
+              examples:
+                duplicateId:
+                  value: { success: false, message: "Mã đã tồn tại" }
+                duplicateName:
+                  value: { success: false, message: "Tên đã tồn tại" }
+                unknownCompetency:
+                  value: { success: false, message: "Tiêu chí năng lực không tồn tại" }
+                weightsNot100:
+                  value: { success: false, message: "Tổng trọng số tiêu chí của mẫu phải bằng 100" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+      x-required-role: "admin"
+      x-business-rules:
+        - "id must be unique (DUPLICATE_ID), max 10 chars, pattern ^[A-Z0-9_]+$."
+        - "ten_mau must be unique (DUPLICATE_NAME), non-empty, max 150 chars."
+        - "tieu_chi must be a non-empty array; each id_tieu_chi must exist and be unique within the array."
+        - "Sum of trong_so across tieu_chi must equal 100 (tolerance 0.001)."
+        - "trang_thai defaults to \"hoat_dong\" (active) and is not settable at creation time."
+
+  /evaluation-templates/{id}:
+    get:
+      operationId: getEvaluationTemplateDetail
+      tags: [Evaluation Template]
+      summary: Get evaluation template detail
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/TemplateId"
+      responses:
+        "200":
+          description: Template detail.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  data: { $ref: "#/components/schemas/EvaluationTemplateResponse" }
+        "400":
+          description: "NOT_FOUND — template does not exist."
+          content:
+            application/json:
+              example: { success: false, message: "Không tìm thấy dữ liệu" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+      x-required-role: "admin, hr"
+
+  /evaluation-periods:
+    get:
+      operationId: getAllEvaluationPeriods
+      tags: [Evaluation Period]
+      summary: List all evaluation periods
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: trang_thai
+          in: query
+          required: false
+          description: Filter by period status.
+          schema: { $ref: "#/components/schemas/EvaluationPeriodStatus" }
+      responses:
+        "200":
+          description: List of periods.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/EvaluationPeriodResponse" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+      x-required-role: "hr"
+    post:
+      operationId: createEvaluationPeriod
+      tags: [Evaluation Period]
+      summary: Create an evaluation period
+      description: >-
+        Creates a period in DRAFT status. `id_mau` must reference an existing, active
+        (`trang_thai = "hoat_dong"`) template. `id_phong_ban`/`id_chuc_vu` are optional scope
+        filters; an empty/omitted array means "no filter on that dimension" (all departments or
+        all positions are in scope). `ngay_ket_thuc` must be strictly after `ngay_bat_dau`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateEvaluationPeriodDto" }
+            example:
+              ma_ky: "KYIT2026Q3"
+              ten_ky: "Danh gia nang luc IT Quy 3 2026"
+              loai_ky: "QUY"
+              ngay_bat_dau: "2026-07-01"
+              ngay_ket_thuc: "2026-09-30"
+              id_mau: "MAUIT01"
+              id_phong_ban: ["IT"]
+              id_chuc_vu: []
+      responses:
+        "201":
+          description: Period created (status DRAFT).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  message: { type: string, example: "Tạo kỳ đánh giá thành công" }
+                  data: { $ref: "#/components/schemas/EvaluationPeriodResponse" }
+        "400":
+          description: >-
+            Validation error, DUPLICATE_MA_KY, MAU_NOT_FOUND, MAU_NOT_ACTIVE,
+            PHONG_BAN_NOT_FOUND, or CHUC_VU_NOT_FOUND.
+          content:
+            application/json:
+              examples:
+                duplicateCode:
+                  value: { success: false, message: "Mã kỳ đánh giá đã tồn tại" }
+                templateNotFound:
+                  value: { success: false, message: "Mẫu đánh giá không tồn tại" }
+                templateInactive:
+                  value: { success: false, message: "Mẫu đánh giá đang không hoạt động" }
+                deptNotFound:
+                  value: { success: false, message: "Phòng ban không tồn tại" }
+                positionNotFound:
+                  value: { success: false, message: "Chức vụ không tồn tại" }
+                badDateOrder:
+                  value: { success: false, message: "Ngày kết thúc phải lớn hơn ngày bắt đầu" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+      x-required-role: "hr"
+      x-business-rules:
+        - "ma_ky must be unique across all periods (DUPLICATE_MA_KY)."
+        - "id_mau must exist (MAU_NOT_FOUND) and be active (MAU_NOT_ACTIVE)."
+        - "Every id in id_phong_ban must exist in phong_ban (PHONG_BAN_NOT_FOUND); every id in id_chuc_vu must exist in chuc_vu (CHUC_VU_NOT_FOUND)."
+        - "ngay_bat_dau/ngay_ket_thuc are date-only (YYYY-MM-DD), stored as UTC midnight."
+        - "Initial status is always DRAFT; cccd_nguoi_tao is taken from the caller's JWT, not the request body."
+
+  /evaluation-periods/{id}:
+    get:
+      operationId: getEvaluationPeriodDetail
+      tags: [Evaluation Period]
+      summary: Get evaluation period detail
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PeriodId"
+      responses:
+        "200":
+          description: Period detail.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  data: { $ref: "#/components/schemas/EvaluationPeriodResponse" }
+        "400":
+          description: "NOT_FOUND — period does not exist."
+          content:
+            application/json:
+              example: { success: false, message: "Không tìm thấy dữ liệu" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+      x-required-role: "hr"
+    put:
+      operationId: updateEvaluationPeriod
+      tags: [Evaluation Period]
+      summary: Update an evaluation period (DRAFT only)
+      description: >-
+        Partial update. Any field omitted from the body keeps its existing value. Allowed only
+        while the period is in DRAFT status (KY_NOT_DRAFT otherwise) — once the employee list
+        or forms have been generated, the period's shape can no longer change.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PeriodId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateEvaluationPeriodDto" }
+            example:
+              ten_ky: "Danh gia nang luc IT Quy 3 2026 (updated)"
+      responses:
+        "200":
+          description: Period updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  message: { type: string, example: "Cập nhật kỳ đánh giá thành công" }
+                  data: { $ref: "#/components/schemas/EvaluationPeriodResponse" }
+        "400":
+          description: >-
+            NOT_FOUND, KY_NOT_DRAFT, validation error, DUPLICATE_MA_KY, MAU_NOT_FOUND,
+            MAU_NOT_ACTIVE, PHONG_BAN_NOT_FOUND, or CHUC_VU_NOT_FOUND.
+          content:
+            application/json:
+              examples:
+                notDraft:
+                  value: { success: false, message: "Chỉ có thể thao tác khi kỳ đánh giá đang ở trạng thái nháp" }
+                notFound:
+                  value: { success: false, message: "Không tìm thấy dữ liệu" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+      x-required-role: "hr"
+    delete:
+      operationId: deleteEvaluationPeriod
+      tags: [Evaluation Period]
+      summary: Delete an evaluation period (DRAFT only)
+      description: Hard delete. Allowed only while the period is DRAFT (KY_NOT_DRAFT otherwise).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PeriodId"
+      responses:
+        "200":
+          description: Period deleted.
+          content:
+            application/json:
+              example: { success: true, message: "Xóa kỳ đánh giá thành công" }
+        "400":
+          description: "NOT_FOUND or KY_NOT_DRAFT."
+          content:
+            application/json:
+              example: { success: false, message: "Chỉ có thể thao tác khi kỳ đánh giá đang ở trạng thái nháp" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+      x-required-role: "hr"
+
+  /evaluation-periods/{id}/generate-employee-list:
+    post:
+      operationId: generateEmployeeList
+      tags: [Evaluation Period]
+      summary: Generate the snapshotted employee list for a period
+      description: >-
+        Only allowed from DRAFT (KY_INVALID_TRANSITION otherwise; also blocks a second call once
+        the list has already been generated). For every employee matching the period's
+        department/position/employment-type scope who is currently active (no `ngay_nghi_viec`,
+        or a future one), a snapshot row is created with their current department, position, job
+        title, and resolved Direct Manager. The Direct Manager is resolved as: an employee with
+        an active personnel decision in the same department whose account role normalizes to
+        "trưởng phòng" (excluding the employee themself). If none is found, the row's
+        `cccd_manager_snapshot` is null and `trang_thai` is `INVALID`; such rows are excluded
+        from form generation. On success, the period transitions to `EMPLOYEE_LIST_CREATED`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PeriodId"
+      responses:
+        "200":
+          description: Employee list generated.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  message: { type: string, example: "Tạo danh sách nhân viên đánh giá thành công" }
+                  data: { $ref: "#/components/schemas/GenerateEmployeeListResponse" }
+              example:
+                success: true
+                message: "Tạo danh sách nhân viên đánh giá thành công"
+                data:
+                  ky:
+                    id: "KNL637C92C58CD5D478B"
+                    ma_ky: "KYIT2026Q3"
+                    trang_thai: "EMPLOYEE_LIST_CREATED"
+                  danh_sach_nhan_vien:
+                    - id: "DSAED21A8205E2F75BB969C03"
+                      id_ky: "KNL637C92C58CD5D478B"
+                      cccd_nv: "040199583815"
+                      ten_nhan_vien: "Đỗ Thị Khánh"
+                      id_pb_snapshot: "IT"
+                      id_chuc_vu_snapshot: "PP"
+                      chuc_danh_snapshot: "Phó phòng"
+                      cccd_manager_snapshot: "070190239852"
+                      trang_thai: "VALID"
+                    - id: "DS11CF7871E38E84491CFE199"
+                      id_ky: "KNL637C92C58CD5D478B"
+                      cccd_nv: "070190239852"
+                      ten_nhan_vien: "Huỳnh Thị Phượng"
+                      id_pb_snapshot: "IT"
+                      id_chuc_vu_snapshot: "TP"
+                      chuc_danh_snapshot: "Trưởng phòng"
+                      cccd_manager_snapshot: null
+                      trang_thai: "INVALID"
+        "400":
+          description: "NOT_FOUND or KY_INVALID_TRANSITION (period not in DRAFT)."
+          content:
+            application/json:
+              example: { success: false, message: "Trạng thái kỳ đánh giá không hợp lệ cho thao tác này" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+      x-required-role: "hr"
+
+  /evaluation-periods/{id}/generate-forms:
+    post:
+      operationId: generateForms
+      tags: [Evaluation Period]
+      summary: Generate one Evaluation Form per valid employee
+      description: >-
+        Only allowed from `EMPLOYEE_LIST_CREATED` (KY_INVALID_TRANSITION otherwise). Requires at
+        least one `VALID` row in the generated employee list (NO_VALID_EMPLOYEES otherwise). For
+        each valid row, creates one form with status `WAITING_EMPLOYEE`, snapshotting the
+        template's competencies/weights (`diem_toi_da_snapshot` is fixed at 10 for every
+        competency) and the employee's current P1 salary and the position's max P2 salary. On
+        success, the period transitions to `FORM_GENERATED`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PeriodId"
+      responses:
+        "200":
+          description: Forms generated; returns the updated period.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  message: { type: string, example: "Tạo phiếu đánh giá thành công" }
+                  data: { $ref: "#/components/schemas/EvaluationPeriodResponse" }
+        "400":
+          description: "NOT_FOUND, KY_INVALID_TRANSITION, or NO_VALID_EMPLOYEES."
+          content:
+            application/json:
+              examples:
+                invalidTransition:
+                  value: { success: false, message: "Trạng thái kỳ đánh giá không hợp lệ cho thao tác này" }
+                noValidEmployees:
+                  value: { success: false, message: "Không có nhân viên hợp lệ để tạo phiếu đánh giá" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+      x-required-role: "hr"
+
+  /evaluation-periods/{id}/open:
+    post:
+      operationId: openEvaluationPeriod
+      tags: [Evaluation Period]
+      summary: Open the evaluation period
+      description: Only allowed from `FORM_GENERATED` (KY_INVALID_TRANSITION otherwise). Transitions to `OPEN`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PeriodId"
+      responses:
+        "200":
+          description: Period opened.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  message: { type: string, example: "Mở kỳ đánh giá thành công" }
+                  data: { $ref: "#/components/schemas/EvaluationPeriodResponse" }
+        "400":
+          description: "NOT_FOUND or KY_INVALID_TRANSITION."
+          content:
+            application/json:
+              example: { success: false, message: "Trạng thái kỳ đánh giá không hợp lệ cho thao tác này" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+      x-required-role: "hr"
+
+  /evaluation-periods/{id}/close:
+    post:
+      operationId: closeEvaluationPeriod
+      tags: [Evaluation Period]
+      summary: Close the evaluation period
+      description: >-
+        Only allowed from `OPEN` (KY_INVALID_TRANSITION otherwise). Transitions to `CLOSED`.
+        Note: closing a period does **not** block employees/managers from continuing to submit
+        self/manager evaluations on individual forms — form-level actions are gated only by the
+        form's own status, not by the period's status.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PeriodId"
+      responses:
+        "200":
+          description: Period closed.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  message: { type: string, example: "Đóng kỳ đánh giá thành công" }
+                  data: { $ref: "#/components/schemas/EvaluationPeriodResponse" }
+        "400":
+          description: "NOT_FOUND or KY_INVALID_TRANSITION."
+          content:
+            application/json:
+              example: { success: false, message: "Trạng thái kỳ đánh giá không hợp lệ cho thao tác này" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+      x-required-role: "hr"
+
+  /evaluation-periods/{id}/lock:
+    post:
+      operationId: lockEvaluationPeriod
+      tags: [Evaluation Period]
+      summary: Lock the evaluation period
+      description: >-
+        Only allowed from `CLOSED` (KY_INVALID_TRANSITION otherwise). Additionally requires:
+        every form in the period is `PUBLISHED` or already `LOCKED` (FORMS_NOT_READY otherwise),
+        and no feedback item under this period is still `OPEN` (FEEDBACK_PENDING otherwise). On
+        success, every `PUBLISHED` form in the period is transitioned to `LOCKED`
+        (`locked_at` set) and the period itself transitions to `LOCKED`. Locked data cannot be
+        modified through any other endpoint in this module.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PeriodId"
+      responses:
+        "200":
+          description: Period (and all its forms) locked.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  message: { type: string, example: "Khóa kỳ đánh giá thành công" }
+                  data: { $ref: "#/components/schemas/EvaluationPeriodResponse" }
+        "400":
+          description: "NOT_FOUND, KY_INVALID_TRANSITION, FORMS_NOT_READY, or FEEDBACK_PENDING."
+          content:
+            application/json:
+              examples:
+                invalidTransition:
+                  value: { success: false, message: "Trạng thái kỳ đánh giá không hợp lệ cho thao tác này" }
+                formsNotReady:
+                  value: { success: false, message: "Còn phiếu đánh giá chưa được công bố nên chưa thể khóa kỳ" }
+                feedbackPending:
+                  value: { success: false, message: "Còn phản hồi chưa xử lý nên chưa thể khóa kỳ" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+      x-required-role: "hr"
+
+  /evaluation-forms:
+    get:
+      operationId: getAllEvaluationForms
+      tags: [Evaluation Form]
+      summary: List evaluation forms
+      description: >-
+        Visibility is scoped server-side by the caller's role, **overriding** any conflicting
+        query filter the caller supplies:
+        - Privileged roles (admin, hr, giám đốc/director/board) see every form matching the
+          query filters as given.
+        - A "trưởng phòng" (department manager) role always has `cccd_manager` forced to their
+          own cccd — they only ever see forms where they are the assigned manager.
+        - Any other authenticated caller (a regular employee) always has `cccd_nv` forced to
+          their own cccd — they only ever see their own form(s).
+        List responses omit the `chi_tiet` (per-competency scores) and `phan_hoi` (feedback)
+        arrays present in the detail response; use `GET /evaluation-forms/{id}` for those.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id_ky
+          in: query
+          required: false
+          description: Filter by evaluation period id.
+          schema: { type: string }
+        - name: cccd_nv
+          in: query
+          required: false
+          description: >-
+            Filter by employee CCCD. Ignored/overridden for non-privileged callers (see
+            description above).
+          schema: { type: string }
+        - name: cccd_manager
+          in: query
+          required: false
+          description: >-
+            Filter by manager CCCD. Ignored/overridden for callers with the "trưởng phòng" role
+            (see description above).
+          schema: { type: string }
+        - name: trang_thai
+          in: query
+          required: false
+          description: Filter by form status.
+          schema: { $ref: "#/components/schemas/EvaluationFormStatus" }
+      responses:
+        "200":
+          description: List of forms (visibility scoped as described above).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/EvaluationFormListResponse" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+      x-required-role: "any authenticated user (visibility scoped internally, see description)"
+
+  /evaluation-forms/{id}:
+    get:
+      operationId: getEvaluationFormDetail
+      tags: [Evaluation Form]
+      summary: Get evaluation form detail
+      description: >-
+        Returns full detail including per-competency scores (`chi_tiet`) and feedback history
+        (`phan_hoi`). Access is denied (SCOPE_DENIED) unless the caller is a privileged role, the
+        form's assigned manager, or the form's own employee.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/FormId"
+      responses:
+        "200":
+          description: Form detail.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  data: { $ref: "#/components/schemas/EvaluationFormDetailResponse" }
+        "400":
+          description: "NOT_FOUND — form does not exist."
+          content:
+            application/json:
+              example: { success: false, message: "Không tìm thấy dữ liệu" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
+          description: "SCOPE_DENIED — caller is neither privileged, the assigned manager, nor the form's own employee."
+          content:
+            application/json:
+              example: { success: false, message: "Bạn không có quyền thao tác trên dữ liệu này" }
+      x-required-role: "any authenticated user + ownership check (see description)"
+
+  /evaluation-forms/{id}/self-evaluate:
+    post:
+      operationId: selfEvaluateForm
+      tags: [Evaluation Form]
+      summary: Employee self-evaluation (draft save or submit)
+      description: >-
+        Only the form's own employee may call this (SCOPE_DENIED otherwise). Only allowed while
+        the form is `WAITING_EMPLOYEE` or `REOPENED` (INVALID_STATUS otherwise). Any competency
+        id in `scores` that does not belong to this form's snapshot is silently ignored (not an
+        error). If `submit` is not `true`, scores are saved as a draft with no status change. If
+        `submit` is `true`, every competency on the form must have a score present in the
+        request (SCORE_INCOMPLETE otherwise); on success the form transitions straight to
+        `WAITING_MANAGER` and `employee_submitted_at` is stamped.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/FormId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SelfEvaluateDto" }
+            examples:
+              draftSave:
+                summary: Save partial scores as draft
+                value:
+                  submit: false
+                  scores:
+                    - id_tieu_chi: "TC_P2_01"
+                      diem: 9
+                      nhan_xet: "Tu danh gia tot"
+              submit:
+                summary: Submit complete self-evaluation
+                value:
+                  submit: true
+                  scores:
+                    - id_tieu_chi: "TC_P2_01"
+                      diem: 8
+                      nhan_xet: "Tot"
+                    - id_tieu_chi: "TC_P2_02"
+                      diem: 7
+                    - id_tieu_chi: "TC_P2_03"
+                      diem: 8
+      responses:
+        "200":
+          description: Self-evaluation saved or submitted.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  message: { type: string, example: "Cập nhật tự đánh giá thành công" }
+                  data: { $ref: "#/components/schemas/EvaluationFormDetailResponse" }
+        "400":
+          description: "NOT_FOUND, INVALID_STATUS, SCORE_INCOMPLETE, or validation error."
+          content:
+            application/json:
+              examples:
+                invalidStatus:
+                  value: { success: false, message: "Trạng thái phiếu đánh giá không hợp lệ cho thao tác này" }
+                incomplete:
+                  value: { success: false, message: "Cần chấm đủ điểm cho tất cả tiêu chí" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
+          description: "SCOPE_DENIED — caller is not this form's employee."
+          content:
+            application/json:
+              example: { success: false, message: "Bạn không có quyền thao tác trên dữ liệu này" }
+      x-required-role: "any authenticated user; must be the form's own employee (cccd_nv)"
+
+  /evaluation-forms/{id}/manager-evaluate:
+    post:
+      operationId: managerEvaluateForm
+      tags: [Evaluation Form]
+      summary: Direct Manager evaluation (draft save or submit)
+      description: >-
+        Requires a manager-family role (admin, hr, giám đốc/director/board, or trưởng phòng —
+        see `x-required-role`); additionally, only the form's assigned manager may call this
+        (SCOPE_DENIED otherwise). Only allowed while the form is `WAITING_MANAGER` or `REOPENED`
+        (INVALID_STATUS otherwise). If `submit` is not `true`, scores are saved as a draft with
+        no status change. If `submit` is `true`: every competency must have a score present
+        (SCORE_INCOMPLETE otherwise); additionally, if the form's originating template has
+        `yeu_cau_nhan_xet_quan_ly = true`, every score in the submitted array must include a
+        non-empty `nhan_xet` (COMMENT_REQUIRED otherwise). On success the form transitions to
+        `WAITING_CALCULATION` and `manager_submitted_at` is stamped.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/FormId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ManagerEvaluateDto" }
+            example:
+              submit: true
+              scores:
+                - id_tieu_chi: "TC_P2_01"
+                  diem: 8
+                  nhan_xet: "Lam tot"
+                - id_tieu_chi: "TC_P2_02"
+                  diem: 7
+                  nhan_xet: "On"
+                - id_tieu_chi: "TC_P2_03"
+                  diem: 8
+                  nhan_xet: "Kha"
+      responses:
+        "200":
+          description: Manager evaluation saved or submitted.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  message: { type: string, example: "Cập nhật đánh giá của quản lý thành công" }
+                  data: { $ref: "#/components/schemas/EvaluationFormDetailResponse" }
+        "400":
+          description: "NOT_FOUND, INVALID_STATUS, SCORE_INCOMPLETE, COMMENT_REQUIRED, or validation error."
+          content:
+            application/json:
+              examples:
+                commentRequired:
+                  value: { success: false, message: "Cần nhập nhận xét cho tất cả tiêu chí theo cấu hình mẫu đánh giá" }
+                incomplete:
+                  value: { success: false, message: "Cần chấm đủ điểm cho tất cả tiêu chí" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
+          description: "SCOPE_DENIED (not this form's manager) — or role forbidden if not manager-family."
+          content:
+            application/json:
+              example: { success: false, message: "Bạn không có quyền thao tác trên dữ liệu này" }
+      x-required-role: "admin, hr, giám đốc/giam doc/director/board, trưởng phòng/truong phong — and must be this form's assigned manager (cccd_manager)"
+
+  /evaluation-forms/{id}/reopen:
+    post:
+      operationId: reopenForm
+      tags: [Evaluation Form]
+      summary: Reopen a published form for re-evaluation
+      description: >-
+        Only allowed from `PUBLISHED` (INVALID_STATUS otherwise). Transitions to `REOPENED`,
+        stamps `reopened_at`, and increments `reopen_count`. This is the same transition
+        performed automatically when HR accepts a feedback item
+        (`PUT /feedback/{id}/process` with `decision: "ACCEPTED"`) — this endpoint lets HR
+        reopen a form directly, without requiring an employee feedback record first.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/FormId"
+      responses:
+        "200":
+          description: Form reopened.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  message: { type: string, example: "Mở lại phiếu đánh giá thành công" }
+                  data: { $ref: "#/components/schemas/EvaluationFormDetailResponse" }
+        "400":
+          description: "NOT_FOUND or INVALID_STATUS (form not PUBLISHED)."
+          content:
+            application/json:
+              example: { success: false, message: "Trạng thái phiếu đánh giá không hợp lệ cho thao tác này" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+      x-required-role: "hr"
+
+  /evaluation-forms/{id}/calculate:
+    post:
+      operationId: calculateForm
+      tags: [Evaluation Form]
+      summary: Calculate the final score, rating, and P2 payout
+      description: >-
+        Only allowed from `WAITING_CALCULATION` (INVALID_STATUS otherwise). Requires every
+        competency to have a manager score present (SCORE_INCOMPLETE otherwise). Formula, per
+        competency: `ty_le = diem_quan_ly / diem_toi_da_snapshot`; final score
+        `diem_cuoi_cung = round( Σ(ty_le × trong_so_snapshot) / Σ(trong_so_snapshot) × 100, 2 )`.
+        Rating (`xep_loai`) thresholds on `diem_cuoi_cung`: `>= 90` → "Excellent",
+        `>= 80` → "Good", `>= 65` → "Pass", otherwise "Need Improvement". P2 payout:
+        `luong_p2_thuc_nhan = round( luong_p2_toi_da_snapshot × diem_cuoi_cung / 100, 2 )`.
+        The form's status does **not** change (stays `WAITING_CALCULATION`) — only
+        `diem_cuoi_cung`, `xep_loai`, `luong_p2_thuc_nhan`, and `calculated_at` are set. Calling
+        this again on the same form (still `WAITING_CALCULATION`) recomputes and overwrites the
+        result — useful after a `REOPENED` form is re-submitted through self/manager-evaluate.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/FormId"
+      responses:
+        "200":
+          description: Score calculated.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  message: { type: string, example: "Tính điểm thành công" }
+                  data: { $ref: "#/components/schemas/EvaluationFormDetailResponse" }
+              example:
+                success: true
+                message: "Tính điểm thành công"
+                data:
+                  id: "PNL3FA8617ADEAD918CE"
+                  trang_thai: "WAITING_CALCULATION"
+                  diem_cuoi_cung: 77
+                  xep_loai: "Pass"
+                  luong_p2_toi_da_snapshot: 5500000
+                  luong_p2_thuc_nhan: 4235000
+        "400":
+          description: "NOT_FOUND, INVALID_STATUS, or SCORE_INCOMPLETE."
+          content:
+            application/json:
+              examples:
+                invalidStatus:
+                  value: { success: false, message: "Trạng thái phiếu đánh giá không hợp lệ cho thao tác này" }
+                incomplete:
+                  value: { success: false, message: "Cần chấm đủ điểm cho tất cả tiêu chí" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+      x-required-role: "hr"
+
+  /evaluation-forms/{id}/publish:
+    post:
+      operationId: publishForm
+      tags: [Evaluation Form]
+      summary: Publish the calculated result to the employee
+      description: >-
+        Only allowed from `WAITING_CALCULATION` (INVALID_STATUS otherwise), and only once the
+        form has actually been calculated — i.e. `diem_cuoi_cung` is not null (NOT_CALCULATED
+        otherwise). Transitions to `PUBLISHED` and stamps `published_at`. There is no
+        notification system in this codebase; publishing does not send any email/push
+        notification despite the general spec describing one.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/FormId"
+      responses:
+        "200":
+          description: Result published.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  message: { type: string, example: "Công bố kết quả thành công" }
+                  data: { $ref: "#/components/schemas/EvaluationFormDetailResponse" }
+        "400":
+          description: "NOT_FOUND, INVALID_STATUS, or NOT_CALCULATED."
+          content:
+            application/json:
+              examples:
+                notCalculated:
+                  value: { success: false, message: "Phiếu chưa được tính điểm nên chưa thể công bố" }
+                invalidStatus:
+                  value: { success: false, message: "Trạng thái phiếu đánh giá không hợp lệ cho thao tác này" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+      x-required-role: "hr"
+
+  /feedback:
+    post:
+      operationId: createFeedback
+      tags: [Feedback]
+      summary: Submit feedback on a published result
+      description: >-
+        The caller becomes the feedback's owner (`cccd_nv` is taken from the JWT, not the
+        request body). Only allowed when the referenced form's own employee is the caller
+        (SCOPE_DENIED otherwise) and the form is currently `PUBLISHED` (INVALID_STATUS
+        otherwise). Created with status `OPEN`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateFeedbackDto" }
+            example:
+              id_phieu: "PNL3FA8617ADEAD918CE"
+              ly_do: "Muon xem lai cach cham diem"
+              attachment: "https://files.example.com/a.pdf"
+      responses:
+        "201":
+          description: Feedback submitted (status OPEN).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  message: { type: string, example: "Gửi phản hồi thành công" }
+                  data: { $ref: "#/components/schemas/FeedbackResponse" }
+        "400":
+          description: "NOT_FOUND (form), INVALID_STATUS (form not PUBLISHED), or validation error."
+          content:
+            application/json:
+              examples:
+                notPublished:
+                  value: { success: false, message: "Trạng thái phiếu đánh giá không hợp lệ cho thao tác này" }
+                missingReason:
+                  value: { success: false, message: "Lý do phản hồi không được để trống" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
+          description: "SCOPE_DENIED — caller is not the referenced form's own employee."
+          content:
+            application/json:
+              example: { success: false, message: "Bạn không có quyền thao tác trên dữ liệu này" }
+      x-required-role: "any authenticated user; must be the referenced form's own employee (cccd_nv)"
+    get:
+      operationId: getAllFeedback
+      tags: [Feedback]
+      summary: List feedback
+      description: >-
+        Privileged roles (admin, hr, giám đốc/director/board) see every feedback item matching
+        the query filters. Any other authenticated caller always has `cccd_nv` forced to their
+        own cccd, overriding the query filter if supplied — they only see their own feedback.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id_phieu
+          in: query
+          required: false
+          description: Filter by evaluation form id.
+          schema: { type: string }
+        - name: cccd_nv
+          in: query
+          required: false
+          description: Filter by employee CCCD. Ignored/overridden for non-privileged callers.
+          schema: { type: string }
+        - name: trang_thai
+          in: query
+          required: false
+          description: Filter by feedback status.
+          schema: { $ref: "#/components/schemas/FeedbackStatus" }
+      responses:
+        "200":
+          description: List of feedback (visibility scoped as described above).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/FeedbackResponse" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+      x-required-role: "any authenticated user (visibility scoped internally, see description)"
+
+  /feedback/{id}:
+    get:
+      operationId: getFeedbackDetail
+      tags: [Feedback]
+      summary: Get feedback detail
+      description: Access denied (SCOPE_DENIED) unless the caller is a privileged role or the feedback's own author.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/FeedbackId"
+      responses:
+        "200":
+          description: Feedback detail.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  data: { $ref: "#/components/schemas/FeedbackResponse" }
+        "400":
+          description: "NOT_FOUND — feedback does not exist."
+          content:
+            application/json:
+              example: { success: false, message: "Không tìm thấy dữ liệu" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
+          description: "SCOPE_DENIED — caller is neither privileged nor the feedback's own author."
+          content:
+            application/json:
+              example: { success: false, message: "Bạn không có quyền thao tác trên dữ liệu này" }
+      x-required-role: "any authenticated user + ownership check (see description)"
+
+  /feedback/{id}/process:
+    put:
+      operationId: processFeedback
+      tags: [Feedback]
+      summary: HR reviews a feedback item (accept or reject)
+      description: >-
+        Only allowed while the feedback is `OPEN` (INVALID_STATUS otherwise). If
+        `decision = "ACCEPTED"`, the related form must still be `PUBLISHED`
+        (PHIEU_NOT_PUBLISHED otherwise — e.g. if the form was already reopened directly through
+        `POST /evaluation-forms/{id}/reopen` after the feedback was created); on success the
+        related form is also transitioned to `REOPENED` (same effect as the direct reopen
+        endpoint) in the same operation. If `decision = "REJECTED"`, only the feedback record is
+        updated; the related form is left untouched. Either way, `phan_hoi_xu_ly`,
+        `cccd_nguoi_xu_ly` (from the caller's JWT), and `resolved_at` are set.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/FeedbackId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProcessFeedbackDto" }
+            examples:
+              accept:
+                summary: Accept feedback (reopens the related form)
+                value:
+                  decision: "ACCEPTED"
+                  phan_hoi_xu_ly: "Dong y danh gia lai"
+              reject:
+                summary: Reject feedback (form untouched)
+                value:
+                  decision: "REJECTED"
+                  phan_hoi_xu_ly: "Diem da duoc cham dung quy trinh"
+      responses:
+        "200":
+          description: Feedback processed.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  message: { type: string, example: "Xử lý phản hồi thành công" }
+                  data: { $ref: "#/components/schemas/FeedbackResponse" }
+        "400":
+          description: >-
+            NOT_FOUND, INVALID_STATUS (feedback not OPEN), PHIEU_NOT_PUBLISHED, or validation
+            error (bad `decision` value, or empty `phan_hoi_xu_ly`).
+          content:
+            application/json:
+              examples:
+                notOpen:
+                  value: { success: false, message: "Trạng thái phiếu đánh giá không hợp lệ cho thao tác này" }
+                phieuNotPublished:
+                  value: { success: false, message: "Phiếu đánh giá liên quan không ở trạng thái đã công bố" }
+                badDecision:
+                  value: { success: false, message: "Quyết định xử lý phản hồi phải là ACCEPTED hoặc REJECTED" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+      x-required-role: "hr"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >-
+        Obtained from the (separate, pre-existing) `POST /api/xacthuc/dangnhap` login endpoint.
+        Payload: `{ cccd, ten_tai_khoan, role }`, signed with `JWT_SECRET`, expires in 30
+        minutes. Every endpoint in this module requires this header. The `role` claim drives
+        authorization: exact role names checked by this module are (case/diacritic-insensitive):
+        `admin`, `hr`, `giám đốc` / `giam doc` / `director` / `board` (all treated as the same
+        "director" tier), and `trưởng phòng` / `truong phong` (department manager tier). Any
+        other role value (e.g. `nhân viên`) is treated as a plain employee for scoping purposes.
+
+  parameters:
+    TemplateId:
+      name: id
+      in: path
+      required: true
+      description: Evaluation template id.
+      schema: { type: string, maxLength: 10 }
+      example: "MAUIT01"
+    PeriodId:
+      name: id
+      in: path
+      required: true
+      description: Evaluation period id (server-generated, prefix `KNL`).
+      schema: { type: string, maxLength: 20 }
+      example: "KNL637C92C58CD5D478B"
+    FormId:
+      name: id
+      in: path
+      required: true
+      description: Evaluation form id (server-generated, prefix `PNL`).
+      schema: { type: string, maxLength: 20 }
+      example: "PNL3FA8617ADEAD918CE"
+    FeedbackId:
+      name: id
+      in: path
+      required: true
+      description: Feedback id (server-generated, prefix `FB`).
+      schema: { type: string, maxLength: 25 }
+      example: "FB4E63836167B50F22E282B3B"
+
+  responses:
+    Unauthorized:
+      description: >-
+        Missing/invalid/expired token. Written directly by the `verifyToken` middleware —
+        response shape is `{ error }`, **not** `{ success, message }`.
+      content:
+        application/json:
+          examples:
+            noToken:
+              value: { error: "Truy cập bị từ chối. Không tìm thấy token xác thực." }
+            expired:
+              value: { error: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại." }
+            invalid:
+              value: { error: "Token không hợp lệ hoặc đã bị can thiệp." }
+    Forbidden:
+      description: >-
+        Caller's role is not permitted for this endpoint. Written directly by the
+        `authorizeRole` middleware — response shape is `{ error }`, **not**
+        `{ success, message }`.
+      content:
+        application/json:
+          example: { error: "Bạn không có quyền truy cập chức năng này." }
+
+  schemas:
+    EvaluationPeriodStatus:
+      type: string
+      description: >-
+        Evaluation Period lifecycle status. `CANCELLED` is a valid stored value in the database
+        enum but is never set by any implemented endpoint — there is no cancel endpoint in this
+        API, so it is unreachable through documented behavior.
+      enum: [DRAFT, EMPLOYEE_LIST_CREATED, FORM_GENERATED, OPEN, CLOSED, LOCKED, CANCELLED]
+
+    EvaluationFormStatus:
+      type: string
+      description: >-
+        Evaluation Form lifecycle status. `LOCKED` is only ever set as a side effect of
+        `POST /evaluation-periods/{id}/lock` cascading to every `PUBLISHED` form in that period —
+        there is no endpoint to lock a single form directly.
+      enum: [WAITING_EMPLOYEE, WAITING_MANAGER, WAITING_CALCULATION, PUBLISHED, REOPENED, LOCKED]
+
+    EmployeeListRowStatus:
+      type: string
+      description: Status of one row in a period's generated employee-list snapshot.
+      enum: [VALID, INVALID]
+
+    FeedbackStatus:
+      type: string
+      description: Feedback lifecycle status.
+      enum: [OPEN, ACCEPTED, REJECTED]
+
+    FeedbackDecision:
+      type: string
+      description: Decision value accepted by `ProcessFeedbackDto.decision`.
+      enum: [ACCEPTED, REJECTED]
+
+    Rating:
+      type: string
+      description: >-
+        Server-computed rating label (`xep_loai`), derived from `diem_cuoi_cung` by
+        `POST /evaluation-forms/{id}/calculate`. Not a database enum and never supplied by a
+        client — thresholds: >=90 Excellent, >=80 Good, >=65 Pass, otherwise Need Improvement.
+      enum: ["Excellent", "Good", "Pass", "Need Improvement"]
+
+    TemplateStatusValue:
+      type: string
+      description: >-
+        Free-form string column (not a DB enum). The only value the business logic checks for
+        is the literal `"hoat_dong"` (active) — an Evaluation Period cannot be created against a
+        template whose `trang_thai` is anything else (MAU_NOT_ACTIVE). Set automatically to
+        `"hoat_dong"` at creation time; there is no endpoint to change it.
+      example: "hoat_dong"
+
+    CreateEvaluationTemplateDto:
+      type: object
+      required: [id, ten_mau, tieu_chi]
+      properties:
+        id:
+          type: string
+          maxLength: 10
+          pattern: "^[A-Z0-9_]+$"
+          description: Must be unique.
+          example: "MAUIT01"
+        ten_mau:
+          type: string
+          maxLength: 150
+          description: Must be unique.
+          example: "Mau danh gia nang luc IT Q3"
+        mo_ta:
+          type: [string, "null"]
+          example: "Mau test"
+        yeu_cau_nhan_xet_quan_ly:
+          type: boolean
+          default: false
+          description: If true, manager-evaluate submissions must include a comment on every competency.
+        tieu_chi:
+          type: array
+          minItems: 1
+          description: Weights across all items must sum to exactly 100 (tolerance 0.001). No id_tieu_chi may repeat.
+          items:
+            type: object
+            required: [id_tieu_chi, trong_so]
+            properties:
+              id_tieu_chi:
+                type: string
+                maxLength: 10
+                pattern: "^[A-Z0-9_]+$"
+                description: Must reference an existing competency (danh_muc_tieu_chi.id).
+                example: "TC_P2_01"
+              trong_so:
+                type: number
+                minimum: 0
+                maximum: 100
+                example: 40
+
+    CreateEvaluationPeriodDto:
+      type: object
+      required: [ma_ky, ten_ky, loai_ky, ngay_bat_dau, ngay_ket_thuc, id_mau]
+      properties:
+        ma_ky:
+          type: string
+          maxLength: 30
+          description: Unique period code. Free text (not restricted to uppercase/underscore).
+          example: "KYIT2026Q3"
+        ten_ky:
+          type: string
+          maxLength: 150
+          example: "Danh gia nang luc IT Quy 3 2026"
+        loai_ky:
+          type: string
+          description: >-
+            Free text (e.g. "QUY" for quarterly). Column is VarChar(20) but the API layer does
+            not itself enforce a max length on this field.
+          example: "QUY"
+        ngay_bat_dau:
+          type: string
+          format: date
+          description: "YYYY-MM-DD."
+          example: "2026-07-01"
+        ngay_ket_thuc:
+          type: string
+          format: date
+          description: "YYYY-MM-DD. Must be strictly after ngay_bat_dau."
+          example: "2026-09-30"
+        id_mau:
+          type: string
+          maxLength: 10
+          pattern: "^[A-Z0-9_]+$"
+          description: Must reference an existing, active evaluation template.
+          example: "MAUIT01"
+        loai_hop_dong:
+          type: [string, "null"]
+          description: Employment-type scope filter (matches nhan_vien.loai_cong_viec). Omitted/null = no filter.
+          example: null
+        id_phong_ban:
+          type: array
+          items: { type: string, maxLength: 5 }
+          description: Department scope filter. Every id must exist. Omitted/empty = no filter (all departments).
+          example: ["IT"]
+        id_chuc_vu:
+          type: array
+          items: { type: string, maxLength: 5 }
+          description: Position scope filter. Every id must exist. Omitted/empty = no filter (all positions).
+          example: []
+
+    UpdateEvaluationPeriodDto:
+      type: object
+      description: All fields optional; omitted fields keep their existing value. Only allowed while the period is DRAFT.
+      properties:
+        ma_ky: { type: string, maxLength: 30 }
+        ten_ky: { type: string, maxLength: 150 }
+        loai_ky: { type: string }
+        ngay_bat_dau: { type: string, format: date }
+        ngay_ket_thuc: { type: string, format: date }
+        id_mau: { type: string, maxLength: 10, pattern: "^[A-Z0-9_]+$" }
+        loai_hop_dong: { type: [string, "null"] }
+        id_phong_ban:
+          type: array
+          items: { type: string, maxLength: 5 }
+        id_chuc_vu:
+          type: array
+          items: { type: string, maxLength: 5 }
+      example:
+        ten_ky: "Danh gia nang luc IT Quy 3 2026 (updated)"
+
+    GenerateEmployeeListDto:
+      type: object
+      description: No request body is read by this endpoint (POST with an empty body).
+
+    GenerateFormDto:
+      type: object
+      description: No request body is read by this endpoint (POST with an empty body).
+
+    CalculateDto:
+      type: object
+      description: No request body is read by this endpoint (POST with an empty body).
+
+    PublishDto:
+      type: object
+      description: No request body is read by this endpoint (POST with an empty body).
+
+    ReopenDto:
+      type: object
+      description: No request body is read by this endpoint (POST with an empty body).
+
+    ScoreEntry:
+      type: object
+      required: [id_tieu_chi, diem]
+      properties:
+        id_tieu_chi:
+          type: string
+          maxLength: 10
+          pattern: "^[A-Z0-9_]+$"
+          description: >-
+            Must be non-empty/well-formed; ids not present on this form's snapshot are silently
+            ignored (not an error). No two entries in the same request may repeat the same
+            id_tieu_chi.
+          example: "TC_P2_01"
+        diem:
+          type: number
+          description: >-
+            Coerced with Number(); the request-validation layer does not itself clamp this to a
+            range. By convention it should be within [0, diem_toi_da_snapshot] (currently always
+            0-10, since diem_toi_da_snapshot is fixed at 10 for every competency at form-generation
+            time) — values outside that range are not rejected but will distort the calculated
+            percentage in `POST /evaluation-forms/{id}/calculate`.
+          example: 8
+        nhan_xet:
+          type: [string, "null"]
+          description: >-
+            Optional comment for this competency. Required (non-empty) on every entry when
+            `submit: true` and the form's template has `yeu_cau_nhan_xet_quan_ly: true`
+            (manager-evaluate only; self-evaluate never requires it).
+          example: "Tot"
+
+    SelfEvaluateDto:
+      type: object
+      required: [scores]
+      properties:
+        submit:
+          type: boolean
+          default: false
+          description: "false/omitted = save as draft, no status change. true = validate completeness and transition to WAITING_MANAGER."
+        scores:
+          type: array
+          minItems: 1
+          items: { $ref: "#/components/schemas/ScoreEntry" }
+
+    ManagerEvaluateDto:
+      type: object
+      required: [scores]
+      properties:
+        submit:
+          type: boolean
+          default: false
+          description: "false/omitted = save as draft, no status change. true = validate completeness (and comments, if required by the template) and transition to WAITING_CALCULATION."
+        scores:
+          type: array
+          minItems: 1
+          items: { $ref: "#/components/schemas/ScoreEntry" }
+
+    CreateFeedbackDto:
+      type: object
+      required: [id_phieu, ly_do]
+      properties:
+        id_phieu:
+          type: string
+          maxLength: 20
+          pattern: "^[A-Z0-9_]+$"
+          description: The evaluation form this feedback is about. Must currently be PUBLISHED.
+          example: "PNL3FA8617ADEAD918CE"
+        ly_do:
+          type: string
+          description: Reason for the feedback. Non-empty, unbounded length (Text column).
+          example: "Muon xem lai cach cham diem"
+        attachment:
+          type: [string, "null"]
+          maxLength: 500
+          description: >-
+            A URL or file path supplied by the client. There is no file-upload endpoint in this
+            API — the client is expected to have uploaded the file elsewhere first.
+          example: "https://files.example.com/a.pdf"
+
+    ProcessFeedbackDto:
+      type: object
+      required: [decision, phan_hoi_xu_ly]
+      properties:
+        decision: { $ref: "#/components/schemas/FeedbackDecision" }
+        phan_hoi_xu_ly:
+          type: string
+          description: HR's response text. Non-empty, unbounded length (Text column).
+          example: "Dong y danh gia lai"
+
+    ChiTietMauResponse:
+      type: object
+      properties:
+        id: { type: string }
+        id_tieu_chi: { type: string }
+        ten_tieu_chi: { type: string }
+        trong_so: { type: number }
+
+    EvaluationTemplateResponse:
+      type: object
+      properties:
+        id: { type: string }
+        ten_mau: { type: string }
+        mo_ta: { type: [string, "null"] }
+        yeu_cau_nhan_xet_quan_ly: { type: boolean }
+        trang_thai: { $ref: "#/components/schemas/TemplateStatusValue" }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        chi_tiet:
+          type: array
+          items: { $ref: "#/components/schemas/ChiTietMauResponse" }
+
+    EvaluationPeriodResponse:
+      type: object
+      properties:
+        id: { type: string }
+        ma_ky: { type: string }
+        ten_ky: { type: string }
+        loai_ky: { type: string }
+        ngay_bat_dau: { type: string, format: date-time }
+        ngay_ket_thuc: { type: string, format: date-time }
+        loai_hop_dong: { type: [string, "null"] }
+        trang_thai: { $ref: "#/components/schemas/EvaluationPeriodStatus" }
+        cccd_nguoi_tao: { type: [string, "null"] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        mau: { $ref: "#/components/schemas/EvaluationTemplateResponse" }
+        pham_vi_phong_ban:
+          type: array
+          items:
+            type: object
+            properties:
+              id_pb: { type: string }
+              ten_pb: { type: string }
+        pham_vi_chuc_vu:
+          type: array
+          items:
+            type: object
+            properties:
+              id_chuc_vu: { type: string }
+              ten_chuc_vu: { type: string }
+
+    EmployeeListRowResponse:
+      type: object
+      properties:
+        id: { type: string }
+        id_ky: { type: string }
+        cccd_nv: { type: string }
+        ten_nhan_vien: { type: string }
+        id_pb_snapshot: { type: [string, "null"] }
+        id_chuc_vu_snapshot: { type: [string, "null"] }
+        chuc_danh_snapshot: { type: [string, "null"] }
+        cccd_manager_snapshot: { type: [string, "null"] }
+        trang_thai: { $ref: "#/components/schemas/EmployeeListRowStatus" }
+        created_at: { type: string, format: date-time }
+
+    GenerateEmployeeListResponse:
+      type: object
+      properties:
+        ky: { $ref: "#/components/schemas/EvaluationPeriodResponse" }
+        danh_sach_nhan_vien:
+          type: array
+          items: { $ref: "#/components/schemas/EmployeeListRowResponse" }
+
+    ChiTietPhieuResponse:
+      type: object
+      properties:
+        id: { type: string }
+        id_tieu_chi: { type: [string, "null"] }
+        ten_tieu_chi_snapshot: { type: string }
+        trong_so_snapshot: { type: number }
+        diem_toi_da_snapshot: { type: integer, example: 10 }
+        diem_tu_danh_gia: { type: [integer, "null"] }
+        nhan_xet_tu_danh_gia: { type: [string, "null"] }
+        diem_quan_ly: { type: [integer, "null"] }
+        nhan_xet_quan_ly: { type: [string, "null"] }
+
+    FeedbackResponse:
+      type: object
+      properties:
+        id: { type: string }
+        id_phieu: { type: string }
+        cccd_nv: { type: string }
+        ly_do: { type: string }
+        attachment: { type: [string, "null"] }
+        trang_thai: { $ref: "#/components/schemas/FeedbackStatus" }
+        phan_hoi_xu_ly: { type: [string, "null"] }
+        cccd_nguoi_xu_ly: { type: [string, "null"] }
+        created_at: { type: string, format: date-time }
+        resolved_at: { type: [string, "null"], format: date-time }
+
+    EvaluationFormListResponse:
+      type: object
+      description: Same shape as EvaluationFormDetailResponse but without chi_tiet/phan_hoi.
+      properties:
+        id: { type: string }
+        id_ky: { type: string }
+        ten_ky: { type: string }
+        cccd_nv: { type: string }
+        ten_nhan_vien: { type: string }
+        nhan_vien_phong_ban: { type: [string, "null"] }
+        nhan_vien_chuc_vu: { type: [string, "null"] }
+        cccd_manager: { type: string }
+        ten_manager: { type: string }
+        ten_mau_snapshot: { type: string }
+        diem_cuoi_cung: { type: [number, "null"] }
+        xep_loai: { $ref: "#/components/schemas/Rating" }
+        luong_p1_snapshot: { type: [number, "null"] }
+        luong_p2_toi_da_snapshot: { type: [number, "null"] }
+        luong_p2_thuc_nhan: { type: [number, "null"] }
+        trang_thai: { $ref: "#/components/schemas/EvaluationFormStatus" }
+        reopen_count: { type: integer }
+        employee_submitted_at: { type: [string, "null"], format: date-time }
+        manager_submitted_at: { type: [string, "null"], format: date-time }
+        calculated_at: { type: [string, "null"], format: date-time }
+        published_at: { type: [string, "null"], format: date-time }
+        reopened_at: { type: [string, "null"], format: date-time }
+        locked_at: { type: [string, "null"], format: date-time }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    EvaluationFormDetailResponse:
+      allOf:
+        - $ref: "#/components/schemas/EvaluationFormListResponse"
+        - type: object
+          properties:
+            chi_tiet:
+              type: array
+              items: { $ref: "#/components/schemas/ChiTietPhieuResponse" }
+            phan_hoi:
+              type: array
+              items: { $ref: "#/components/schemas/FeedbackResponse" }
+
+    ApiSuccessEnvelope:
+      type: object
+      properties:
+        success: { type: boolean, example: true }
+        message: { type: string }
+        data: {}
+
+    ApiErrorEnvelope:
+      type: object
+      description: Shape used by the controller's shared error handler (business/validation/not-found/scope errors).
+      properties:
+        success: { type: boolean, example: false }
+        message: { type: string }
+
+    AuthMiddlewareErrorEnvelope:
+      type: object
+      description: Shape used directly by verifyToken/authorizeRole middleware (401/403 before the controller runs).
+      properties:
+        error: { type: string }
+
+x-error-codes:
+  description: >-
+    Internal error identifiers and the exact HTTP status + message they map to in
+    `src/controllers/danhGiaNangLucController.ts`'s `handleError`. These identifiers are not
+    themselves present in the JSON response body — only the mapped `message` is. They are listed
+    here so client developers can distinguish error cases deterministically. Where the task's
+    example naming (PERMISSION_DENIED, FORM_NOT_FOUND, PERIOD_NOT_FOUND, DUPLICATE_PERIOD_CODE,
+    VALIDATION_ERROR) differs from the actual implementation, the mapping is noted.
+  codes:
+    - code: NOT_FOUND
+      status: 404
+      message: "Không tìm thấy dữ liệu"
+      note: >-
+        Shared across templates, periods, forms, and feedback — the implementation does not use
+        separate FORM_NOT_FOUND/PERIOD_NOT_FOUND identifiers; there is only one generic NOT_FOUND.
+    - code: DUPLICATE_ID
+      status: 400
+      message: "Mã đã tồn tại"
+      note: "Evaluation template id already exists."
+    - code: DUPLICATE_NAME
+      status: 400
+      message: "Tên đã tồn tại"
+      note: "Evaluation template ten_mau already exists."
+    - code: DUPLICATE_MA_KY
+      status: 400
+      message: "Mã kỳ đánh giá đã tồn tại"
+      note: "Equivalent to the task's example 'DUPLICATE_PERIOD_CODE'."
+    - code: MAU_NOT_FOUND
+      status: 400
+      message: "Mẫu đánh giá không tồn tại"
+    - code: MAU_NOT_ACTIVE
+      status: 400
+      message: "Mẫu đánh giá đang không hoạt động"
+    - code: TIEU_CHI_NOT_FOUND
+      status: 400
+      message: "Tiêu chí năng lực không tồn tại"
+    - code: PHONG_BAN_NOT_FOUND
+      status: 400
+      message: "Phòng ban không tồn tại"
+    - code: CHUC_VU_NOT_FOUND
+      status: 400
+      message: "Chức vụ không tồn tại"
+    - code: KY_NOT_DRAFT
+      status: 400
+      message: "Chỉ có thể thao tác khi kỳ đánh giá đang ở trạng thái nháp"
+      note: "Update/delete attempted on a period no longer in DRAFT."
+    - code: KY_INVALID_TRANSITION
+      status: 400
+      message: "Trạng thái kỳ đánh giá không hợp lệ cho thao tác này"
+      note: "Generic period state-machine guard (generate-employee-list/generate-forms/open/close/lock)."
+    - code: NO_VALID_EMPLOYEES
+      status: 400
+      message: "Không có nhân viên hợp lệ để tạo phiếu đánh giá"
+    - code: FORMS_NOT_READY
+      status: 400
+      message: "Còn phiếu đánh giá chưa được công bố nên chưa thể khóa kỳ"
+    - code: FEEDBACK_PENDING
+      status: 400
+      message: "Còn phản hồi chưa xử lý nên chưa thể khóa kỳ"
+    - code: INVALID_STATUS
+      status: 400
+      message: "Trạng thái phiếu đánh giá không hợp lệ cho thao tác này"
+      note: >-
+        Generic form/feedback state-machine guard. Reused for self-evaluate, manager-evaluate,
+        reopen, calculate, publish, createFeedback (form not PUBLISHED), and processFeedback
+        (feedback not OPEN).
+    - code: SCORE_INCOMPLETE
+      status: 400
+      message: "Cần chấm đủ điểm cho tất cả tiêu chí"
+    - code: COMMENT_REQUIRED
+      status: 400
+      message: "Cần nhập nhận xét cho tất cả tiêu chí theo cấu hình mẫu đánh giá"
+    - code: NOT_CALCULATED
+      status: 400
+      message: "Phiếu chưa được tính điểm nên chưa thể công bố"
+    - code: PHIEU_NOT_PUBLISHED
+      status: 400
+      message: "Phiếu đánh giá liên quan không ở trạng thái đã công bố"
+    - code: SCOPE_DENIED
+      status: 403
+      message: "Bạn không có quyền thao tác trên dữ liệu này"
+      note: "Equivalent to the task's example 'PERMISSION_DENIED', but only for ownership/scope checks inside the service layer (see also the separate middleware-level 403, which uses a different response shape: { error })."
+    - code: (unmapped validation Error)
+      status: 400
+      message: "The literal message thrown by danhGiaNangLucValidation.*, e.g. \"Tên mẫu đánh giá không được để trống\", \"Tổng trọng số tiêu chí của mẫu phải bằng 100\", \"Ngày kết thúc phải lớn hơn ngày bắt đầu\""
+      note: >-
+        There is no distinct VALIDATION_ERROR identifier in the implementation — any Error not
+        present in the statusMap falls through to this same 400 + raw-message shape.

@@ -569,13 +569,15 @@ const resolveSalaryBand = async (tx: any, employee: any, decision: any) => {
   const idBangLuong = after.id_bang_luong_cv || after.idBangLuongCv || after.value;
   const currentPositionId = getCurrentNhanSu(employee)?.id_chuc_vu_moi;
   if (idBangLuong) {
+    // Ban duoc chot bang id cu the tu luc tao quyet dinh (da xac thuc hop le khi do).
+    // Khong doi hoi con AP_DUNG: neu bang luong bi vo hieu hoa sau do (vi du dieu chinh
+    // lai thang bang P1) thi quyet dinh van phai ap dung dung bac da chon, khong duoc
+    // roi vao SALARY_BAND_NOT_FOUND va bi bo qua am tham.
     return tx.bang_luong_chuc_vu.findFirst({
       where: {
         id_bang_luong_cv: String(idBangLuong),
-        trang_thai: "AP_DUNG",
         cau_hinh_luong_p1_chuc_vu: {
           id_chuc_vu: currentPositionId,
-          trang_thai: "AP_DUNG",
         },
       },
       include: { cau_hinh_luong_p1_chuc_vu: true },
@@ -680,6 +682,15 @@ const applyOrgDecision = async (tx: any, decision: any, employee: any) => {
       trang_thai: "HIEU_LUC",
     },
   });
+
+  // Phase-1 audit fix: mien nhiem phai cascade cap nhat ho so nhan vien — neu khong,
+  // nhan vien bi mien nhiem van "dang hoat dong" o cap nhan_vien (van dang nhap/tinh luong duoc).
+  if (decision.loai_quyet_dinh === "MIEN_NHIEM") {
+    await tx.nhan_vien.update({
+      where: { cccd: decision.cccd_nv },
+      data: { trang_thai: "nghi_viec", ngay_nghi_viec: decision.ngay_hieu_luc },
+    });
+  }
 };
 
 const applyOneDecision = async (decision: any) => {

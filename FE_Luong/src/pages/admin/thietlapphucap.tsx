@@ -16,7 +16,6 @@ import {
 import {
   Badge,
   Button,
-  Card,
   Col,
   ConfigProvider,
   Empty,
@@ -28,10 +27,8 @@ import {
   Row,
   Select,
   Space,
-  Statistic,
   Switch,
   Table,
-  Typography,
   message,
   Tag,
 } from "antd";
@@ -47,8 +44,10 @@ import ModalThemSua from "../../components/admin/PCap/modalThemSua";
 import { GetDataPBan } from "../../services/apiPBan.service";
 import { GetData } from "../../services/api.HR.CVu";
 import { GetDataDoiTuongPhuCap } from "../../services/api.doituongphucap";
+import { useTheme } from "../../context/giaodiencontext";
+import PageHeader from "../../components/common/PageHeader";
+import StatTile from "../../components/common/StatTile";
 
-const { Title, Text } = Typography;
 const { TextArea } = Input;
 
 
@@ -105,6 +104,13 @@ const sortPhuCapData = (data: any[]) => {
 };
 
 export default function PhuCapPage() {
+  const { isDark } = useTheme();
+  const colors = {
+    page: isDark ? "#0f172a" : "#f5f7fb",
+    card: isDark ? "#1e293b" : "#ffffff",
+    border: isDark ? "#334155" : "#e5e7eb",
+  };
+
   const [form] = Form.useForm();
 
   const [timkiem, setSearch] = useState("");
@@ -279,7 +285,7 @@ export default function PhuCapPage() {
     <ConfigProvider>
       <div
         style={{
-          background: "#f1f5f9",
+          background: colors.page,
           minHeight: "100vh",
           padding: 24,
         }}
@@ -304,42 +310,13 @@ export default function PhuCapPage() {
 
         {/* HEADER */}
 
-        <Card
-          style={{
-            borderRadius: 28,
-            marginBottom: 24,
-            border: "none",
-          }}
-        >
-          <Row justify="space-between" align="middle">
-            <Col>
-              <Space size={18}>
-                <div
-                  style={{
-                    width: 72,
-                    height: 72,
-                    borderRadius: 22,
-                    background: "linear-gradient(135deg,#2563eb,#4f46e5)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    color: "#fff",
-                    fontSize: 30,
-                  }}
-                >
-                  <DollarOutlined />
-                </div>
-                <Space direction="vertical" size={0}>
-                  <Title level={2} style={{ margin: 0 }}>
-                    Thiết lập phụ cấp
-                  </Title>
-                  <Text type="secondary">
-                    Quản lý phụ cấp và phạm vi áp dụng
-                  </Text>
-                </Space>
-              </Space>
-            </Col>
-            <Col>
+        <div style={{ marginBottom: 24 }}>
+          <PageHeader
+            isDark={isDark}
+            icon={<DollarOutlined />}
+            title="Thiết lập phụ cấp"
+            subtitle="Quản lý phụ cấp và phạm vi áp dụng"
+            extra={
               <Space>
                 <Button
                   size="large"
@@ -373,30 +350,39 @@ export default function PhuCapPage() {
                   Thêm phụ cấp
                 </Button>
               </Space>
-            </Col>
-          </Row>
-        </Card>
+            }
+          />
+        </div>
 
         {/* STATS */}
 
         <Row gutter={[20, 20]} style={{ marginBottom: 24 }}>
           <Col xs={24} md={8}>
-            <Card style={{ borderRadius: 22 }}>
-              <Statistic title="Tổng phụ cấp" value={dataPhuCap.length} />
-            </Card>
+            <StatTile
+              isDark={isDark}
+              color="#2563eb"
+              icon={<DollarOutlined />}
+              title="Tổng phụ cấp"
+              value={dataPhuCap.length}
+            />
           </Col>
           <Col xs={24} md={8}>
-            <Card style={{ borderRadius: 22 }}>
-              <Statistic
-                title="Đang hoạt động"
-                value={dataPhuCap.filter((x: any) => x.trang_thai).length}
-              />
-            </Card>
+            <StatTile
+              isDark={isDark}
+              color="#0d9488"
+              icon={<SettingOutlined />}
+              title="Đang hoạt động"
+              value={dataPhuCap.filter((x: any) => x.trang_thai).length}
+            />
           </Col>
           <Col xs={24} md={8}>
-            <Card style={{ borderRadius: 22 }}>
-              <Statistic title="Loại phụ cấp" value={loaiPhuCap.length} />
-            </Card>
+            <StatTile
+              isDark={isDark}
+              color="#7c3aed"
+              icon={<GiftOutlined />}
+              title="Loại phụ cấp"
+              value={loaiPhuCap.length}
+            />
           </Col>
         </Row>
 
@@ -416,7 +402,7 @@ export default function PhuCapPage() {
         {/* MODAL THÊM/SỬA PHỤ CẤP */}
 
         <ModalThemSua
-          isDark={false}
+          isDark={isDark}
           openModal={openModal}
           setOpenModal={setOpenModal}
           editingData={editingData}
@@ -443,7 +429,7 @@ export default function PhuCapPage() {
           editingLoai={editingLoai}
           setEditingLoai={setEditingLoai}
           setLoaiPhuCap={setLoaiPhuCap}
-          isDark={false}
+          isDark={isDark}
           message={message}
           form={form}
           GetAPI={GetAPI_LoaiPCap}

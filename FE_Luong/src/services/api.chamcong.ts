@@ -14,7 +14,11 @@ const getWorkShifts = (params?: any) => API.get("/cham-cong/cau-hinh/ca-lam-viec
 const createWorkShift = (payload: any) => API.post("/cham-cong/cau-hinh/ca-lam-viec", payload);
 const updateWorkShift = (maCa: string, payload: any) => API.put(`/cham-cong/cau-hinh/ca-lam-viec/${maCa}`, payload);
 const adjustNgayCong = (id: string, payload: any) => API.patch(`/cham-cong/ngay-cong/${id}/dieu-chinh`, payload);
+const adjustNgayCongBatch = (items: any[]) =>
+  API.patch("/cham-cong/ngay-cong/dieu-chinh-hang-loat", { items });
 const getAdjustmentHistory = (params?: any) => API.get("/cham-cong/lich-su-dieu-chinh", { params });
+const createManualLog = (payload: any) => API.post("/cham-cong/hr/logs/thu-cong", payload);
+const importLogs = (items: any[]) => API.post("/cham-cong/hr/logs/import", { items });
 
 const getMyAttendance = (params?: any) => API.get("/cham-cong/nhan-vien/me", { params });
 const getMyMonthlyAttendance = (params?: any) => API.get("/cham-cong/nhan-vien/bang-cong", { params });
@@ -27,12 +31,12 @@ const getOtConfigs = () => API.get("/cau-hinh-ot");
 const confirmEmployee = (id: string) => API.post(`/cham-cong/nhan-vien/bang-cong/${id}/xac-nhan`);
 
 const getManagerAttendance = (params?: any) => API.get("/cham-cong/truong-phong/bang-cong", { params });
-const getManagerDisputes = (params?: any) => API.get("/cham-cong/truong-phong/phan-anh", { params });
-const getManagerNgoaiLe = (params?: any) => API.get("/cham-cong/truong-phong/ngoai-le", { params });
+// Route thật là /truong-phong/don-bo-sung-cong (đã xác nhận đọc trực tiếp chamcongRoutes.ts) —
+// trước đây gọi nhầm "/ngoai-le", route đó không tồn tại (404).
+const getManagerNgoaiLe = (params?: any) => API.get("/cham-cong/truong-phong/don-bo-sung-cong", { params });
 const getManagerDonOt = (params?: any) => API.get("/cham-cong/truong-phong/don-ot", { params });
 const getBoardDonOt = (params?: any) => API.get("/cham-cong/ban-giam-doc/don-ot", { params });
 const resolveNgoaiLe = (id: string, payload: any) => API.post(`/cham-cong/truong-phong/don-bo-sung-cong/${id}/xu-ly`, payload);
-const resolveDispute = (id: string, payload: any) => API.post(`/cham-cong/truong-phong/phan-anh/${id}/xu-ly`, payload);
 const resolveOt = (id: string, payload: any) => API.post(`/cham-cong/truong-phong/don-ot/${id}/xu-ly`, payload);
 const boardResolveOt = (id: string, payload: any) => API.post(`/cham-cong/ban-giam-doc/don-ot/${id}/xu-ly`, payload);
 const managerConfirmDepartment = (id: string) => API.post(`/cham-cong/truong-phong/ky-cong/${id}/xac-nhan`);
@@ -51,7 +55,10 @@ export const AttendanceAPI = {
   createWorkShift,
   updateWorkShift,
   adjustNgayCong,
+  adjustNgayCongBatch,
   getAdjustmentHistory,
+  createManualLog,
+  importLogs,
   getMyAttendance,
   getMyMonthlyAttendance,
   getMyLogs,
@@ -62,12 +69,10 @@ export const AttendanceAPI = {
   getOtConfigs,
   confirmEmployee,
   getManagerAttendance,
-  getManagerDisputes,
   getManagerNgoaiLe,
   getManagerDonOt,
   getBoardDonOt,
   resolveNgoaiLe,
-  resolveDispute,
   resolveOt,
   boardResolveOt,
   managerConfirmDepartment,

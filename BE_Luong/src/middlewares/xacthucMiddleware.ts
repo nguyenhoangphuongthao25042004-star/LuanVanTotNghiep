@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
+import { canonicalRole } from "../utils/vaiTro";
 
 // 1. Mở rộng interface Request của Express để có thể gắn thêm thuộc tính 'user'
 export interface AuthRequest extends Request {
@@ -30,55 +31,6 @@ const verifyToken = (req: AuthRequest, res: Response, next: NextFunction): void 
   }
 };
 
-
-const normalizeRole = (value: any) =>
-  String(value || "")
-    .trim()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "D");
-
-const canonicalRole = (value: any) => {
-  const raw = String(value || "").trim().toLowerCase();
-  const normalized = normalizeRole(raw);
-
-  if (
-    normalized.includes("nhan vien") ||
-    normalized === "emp" ||
-    normalized === "employee" ||
-    raw.includes("nhĂ¢n") ||
-    raw.includes("nhÃ¢n") ||
-    raw.includes("nhĂƒÂ¢n")
-  ) {
-    return "employee";
-  }
-
-  if (
-    normalized.includes("truong phong") ||
-    normalized === "manager" ||
-    raw.includes("trÆ°") ||
-    raw.includes("trĂ†") ||
-    raw.includes("trưởng phòng")
-  ) {
-    return "manager";
-  }
-
-  if (
-    normalized.includes("giam doc") ||
-    normalized === "director" ||
-    normalized === "board" ||
-    raw.includes("giĂ¡m") ||
-    raw.includes("giÃ¡m") ||
-    raw.includes("giĂƒÂ¡m")
-  ) {
-    return "director";
-  }
-
-  return normalized;
-};
-
 const authorizeRole = (...roles: string[]) => {
   return ( req: AuthRequest, res: Response, next: NextFunction ): void => {
     if (!req.user) {
@@ -95,6 +47,5 @@ const authorizeRole = (...roles: string[]) => {
     next();
   };
 };
-
 
 export { verifyToken, authorizeRole };

@@ -2,8 +2,8 @@ import express, { Express } from "express";
 import { donnghiphepController } from "../../controllers/nghi_phep_controller/donnghiphepController";
 import { verifyToken, authorizeRole } from "../../middlewares/xacthucMiddleware";
 
-const EMPLOYEE_ROLES = ["nhân viên", "nhÃ¢n viÃªn", "nhan vien", "trưởng phòng", "trÆ°á»Ÿng phÃ²ng", "truong phong"];
-const APPROVER_ROLES = ["admin", "hr", "trưởng phòng", "trÆ°á»Ÿng phÃ²ng", "truong phong", "giám đốc", "giam doc", "director", "board"];
+const EMPLOYEE_ROLES = ["nhan_vien", "truong_phong"];
+const APPROVER_ROLES = ["admin", "hr", "truong_phong", "giam_doc"];
 
 const donnghiphepRoutes = (app: Express) => {
   const router = express.Router();
@@ -32,12 +32,26 @@ const donnghiphepRoutes = (app: Express) => {
     authorizeRole(...APPROVER_ROLES),
     donnghiphepController.getManagementDetail,
   );
+  // Leave balance management — HR/Admin only. Must be registered before "/:id".
   router.get(
-    "/",
+    "/han-muc",
     verifyToken,
-    authorizeRole(...EMPLOYEE_ROLES),
-    donnghiphepController.getMine,
+    authorizeRole("hr", "admin"),
+    donnghiphepController.getHanMuc,
   );
+  router.post(
+    "/han-muc/dieu-chinh",
+    verifyToken,
+    authorizeRole("hr", "admin"),
+    donnghiphepController.adjustHanMuc,
+  );
+  router.get(
+    "/han-muc/lich-su",
+    verifyToken,
+    authorizeRole("hr", "admin"),
+    donnghiphepController.getLichSuDieuChinhHanMuc,
+  );
+
   router.get(
     "/:id",
     verifyToken,
@@ -55,6 +69,12 @@ const donnghiphepRoutes = (app: Express) => {
     verifyToken,
     authorizeRole("hr", "admin"),
     donnghiphepController.createOnBehalf,
+  );
+  router.put(
+    "/:id/tep-dinh-kem",
+    verifyToken,
+    authorizeRole(...EMPLOYEE_ROLES),
+    donnghiphepController.updateAttachment,
   );
   router.put(
     "/approve/:id",

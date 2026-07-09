@@ -1,7 +1,7 @@
 /**
- * Core resolvers cho 3 nhóm nghỉ chính:
+ * Core resolvers cho 2 nhóm nghỉ chính (Business chỉ giữ Nghỉ phép năm / Nghỉ ốm
+ * trong nhóm co-tier; Nghỉ không lương va Nghỉ thai sản dùng nhánh khác):
  *   - resolvePhepNamBody (tier 12/14/16)
- *   - resolveViecRiengBody (3/3/3/1/1 theo BLLĐ Điều 113)
  *   - resolveOmDauBody (30/40/60 + nặng nhọc + chăm con ốm)
  */
 
@@ -12,7 +12,6 @@ import {
   MUC_HUONG_LUONG,
   resolveAnnualLeaveBase,
   resolveSickLeaveBase,
-  VIEC_RIENG_TABLE,
 } from "../../utils/quydinhnghiphep";
 import type { MucHuong } from "../../utils/quydinhnghiphep";
 import { parseDateInput } from "../../utils/ngaythang";
@@ -62,7 +61,7 @@ export const resolvePhepNamBody = async (params: {
 
   let denNgay = body.den_ngay ? parseDateInput(body.den_ngay) : null;
   if (!denNgay) denNgay = tuNgay;
-  const soNgayYeuCau = countLeaveDays(tuNgay, denNgay);
+  const soNgayYeuCau = countLeaveDays(tuNgay, denNgay, body.buoi_nghi);
   if (soNgayYeuCau <= 0) throw new Error("INVALID_DATE_RANGE");
   if (soNgayYeuCau > Number(hanMuc.so_ngay_con_lai)) {
     throw new Error("KHONG_DU_NGAY_PHEP");
@@ -82,45 +81,6 @@ export const resolvePhepNamBody = async (params: {
     la_sinh_con: false,
     muc_huong_luong: MUC_HUONG_LUONG.HUONG_LUONG as MucHuong,
     nhom_dieu_kien: tier.nhomDieuKien,
-  };
-};
-
-/**
- * Việc riêng (Điều 113 BLLĐ 2019). Policy bắt buộc.
- */
-export const resolveViecRiengBody = (params: {
-  body: any;
-  policy: any;
-  doiTuongNghi: any;
-}) => {
-  const { body, policy } = params;
-  const loaiLyDo = body.loai_ly_do;
-  const rule = VIEC_RIENG_TABLE[loaiLyDo as keyof typeof VIEC_RIENG_TABLE];
-  if (!rule) throw new Error("LOAI_LY_DO_KHONG_PH_HOP");
-  if (!policy) throw new Error("CHINH_SACH_NGHI_PHEP_NOT_FOUND");
-
-  const tuNgay = parseDateInput(body.tu_ngay);
-  let denNgay = body.den_ngay ? parseDateInput(body.den_ngay) : null;
-  if (!denNgay) {
-    denNgay = dayjs(tuNgay).add(rule.so_ngay - 1, "day").toDate();
-  }
-  const soNgayYeuCau = countLeaveDays(tuNgay, denNgay);
-  if (soNgayYeuCau <= 0) throw new Error("INVALID_DATE_RANGE");
-  if (soNgayYeuCau > rule.so_ngay) {
-    throw new Error("VUOT_SO_NGAY_CHINH_SACH");
-  }
-
-  return {
-    den_ngay: denNgay,
-    so_ngay_yeu_cau: soNgayYeuCau,
-    id_chinh_sach: policy.id_chinh_sach,
-    id_han_muc: null,
-    tuoi_thai: null,
-    lan_kham_thai: null,
-    so_ngay_lam_viec: null,
-    la_sinh_con: false,
-    muc_huong_luong: rule.muc_huong as MucHuong,
-    nhom_dieu_kien: `VR_${loaiLyDo}`,
   };
 };
 
@@ -148,7 +108,7 @@ export const resolveOmDauBody = async (params: {
 
     let denNgay = body.den_ngay ? parseDateInput(body.den_ngay) : null;
     if (!denNgay) denNgay = dayjs(tuNgay).add(rule.so_ngay - 1, "day").toDate();
-    const soNgayYeuCau = countLeaveDays(tuNgay, denNgay);
+    const soNgayYeuCau = countLeaveDays(tuNgay, denNgay, body.buoi_nghi);
     if (soNgayYeuCau <= 0) throw new Error("INVALID_DATE_RANGE");
     if (soNgayYeuCau > rule.so_ngay) {
       throw new Error("VUOT_SO_NGAY_CHINH_SACH");
@@ -173,7 +133,7 @@ export const resolveOmDauBody = async (params: {
   if (!denNgay) {
     denNgay = dayjs(tuNgay).add(tier.baseDays - 1, "day").toDate();
   }
-  const soNgayYeuCau = countLeaveDays(tuNgay, denNgay);
+  const soNgayYeuCau = countLeaveDays(tuNgay, denNgay, body.buoi_nghi);
   if (soNgayYeuCau <= 0) throw new Error("INVALID_DATE_RANGE");
   if (soNgayYeuCau > tier.baseDays) {
     throw new Error("VUOT_SO_NGAY_CHINH_SACH");

@@ -3,45 +3,78 @@ import { bangluongRepository } from "../repositories/bangluongRepository";
 import { bangluongValidation } from "../validations/bangluongValidation";
 import { auditTrailService } from "./auditTrailService";
 import { quyetdinhnhansuService } from "./quyetdinhnhansuService";
+import { getLuongP1Snapshot } from "../utils/p1Snapshot";
 
 const toNumber = (value: any) => (value === null || value === undefined ? 0 : Number(value));
 const idKyLuong = (thang: number, nam: number) => `KL${nam}${String(thang).padStart(2, "0")}`;
 const idKyCong = (thang: number, nam: number) => `${nam}-${String(thang).padStart(2, "0")}`;
 const idPhieuLuong = (id_ky_luong: string, cccd: string) => `PL${id_ky_luong}${cccd.slice(-8)}`.slice(0, 18);
+const idPhienBan = () => `PB${Date.now()}${Math.random().toString(36).slice(2, 6).toUpperCase()}`.slice(0, 24);
+
+/** Trich cac truong dung de so sanh phien ban (P1/P2/P3/Cham cong/Phu cap/Khau tru/Bao hiem/Thue/Luong thuc linh). */
+const buildPayrollSnapshot = (item: any) => ({
+  p1: toNumber(item.p1),
+  p2: toNumber(item.p2),
+  p3: toNumber(item.p3),
+  so_ngay_cong_chuan: toNumber(item.so_ngay_cong_chuan),
+  so_ngay_cong_thuc_te: toNumber(item.so_ngay_cong_thuc_te),
+  so_gio_ot_thuc_te: toNumber(item.so_gio_ot_thuc_te),
+  tong_phu_cap: toNumber(item.tong_phu_cap),
+  tong_khau_tru: toNumber(item.tong_khau_tru),
+  tien_bao_hiem: toNumber(item.tien_bao_hiem),
+  thue_tncn: toNumber(item.thue_tncn),
+  luong_thuc_linh: toNumber(item.luong_thuc_linh),
+});
+
+const diffField = (oldVal: number, newVal: number) => ({
+  gia_tri_cu: oldVal,
+  gia_tri_moi: newVal,
+  chenh_lech: Number((newVal - oldVal).toFixed(2)),
+  thay_doi: oldVal !== newVal,
+});
+
+/** Payroll Difference Preview: so sanh P1/P2/P3/Cham cong/Phu cap/Khau tru/Bao hiem/Thue/Luong thuc linh, chi highlight truong thay doi. */
+const diffPayrollSnapshots = (oldSnap: any, newSnap: any) => {
+  const attendance = {
+    so_ngay_cong_chuan: diffField(oldSnap.so_ngay_cong_chuan, newSnap.so_ngay_cong_chuan),
+    so_ngay_cong_thuc_te: diffField(oldSnap.so_ngay_cong_thuc_te, newSnap.so_ngay_cong_thuc_te),
+    so_gio_ot_thuc_te: diffField(oldSnap.so_gio_ot_thuc_te, newSnap.so_gio_ot_thuc_te),
+  };
+  const fields = {
+    p1: diffField(oldSnap.p1, newSnap.p1),
+    p2: diffField(oldSnap.p2, newSnap.p2),
+    p3: diffField(oldSnap.p3, newSnap.p3),
+    attendance: { ...attendance, thay_doi: Object.values(attendance).some((f) => f.thay_doi) },
+    allowance: diffField(oldSnap.tong_phu_cap, newSnap.tong_phu_cap),
+    deduction: diffField(oldSnap.tong_khau_tru, newSnap.tong_khau_tru),
+    insurance: diffField(oldSnap.tien_bao_hiem, newSnap.tien_bao_hiem),
+    tax: diffField(oldSnap.thue_tncn, newSnap.thue_tncn),
+    net_salary: diffField(oldSnap.luong_thuc_linh, newSnap.luong_thuc_linh),
+  };
+  const cacTruongThayDoi = Object.entries(fields)
+    .filter(([, value]: [string, any]) => value.thay_doi)
+    .map(([key]) => key);
+  return { ...fields, cac_truong_thay_doi: cacTruongThayDoi, co_thay_doi: cacTruongThayDoi.length > 0 };
+};
 const nextMonth = (thang: number, nam: number) =>
   thang === 12 ? { thang: 1, nam: nam + 1 } : { thang: thang + 1, nam };
 const dauThang = (thang: number, nam: number) => new Date(nam, thang - 1, 1);
 const cuoiThangExclusive = (thang: number, nam: number) => new Date(nam, thang, 1);
 const getNhanSu = (employee: any) => employee?.quyet_dinh_nhan_su?.[0];
-const isQuyetDinhLuongDangHieuLuc = (qdLuong: any, date: Date) => {
-  if (!qdLuong || qdLuong.trang_thai !== "HIEU_LUC") return false;
-  const ngayApDung = qdLuong.ngay_ap_dung ? new Date(qdLuong.ngay_ap_dung) : null;
-  const ngayKetThuc = qdLuong.ngay_ket_thuc ? new Date(qdLuong.ngay_ket_thuc) : null;
-  return (!ngayApDung || ngayApDung <= date) && (!ngayKetThuc || ngayKetThuc >= date);
-};
 
 const getP1 = (employee: any, payrollDate: Date) => {
   const ns = getNhanSu(employee);
   const idChucVu = ns?.chuc_vu?.id_chuc_vu || ns?.id_chuc_vu_moi;
-  const quyetDinhLuong = employee?.quyet_dinh_luong || [];
-  const qdLuong =
-    quyetDinhLuong.find(
-      (item: any) =>
-        item.id_chuc_vu === idChucVu &&
-        isQuyetDinhLuongDangHieuLuc(item, payrollDate),
-    ) ||
-    quyetDinhLuong.find((item: any) =>
-      isQuyetDinhLuongDangHieuLuc(item, payrollDate),
-    ) ||
-    quyetDinhLuong.find((item: any) => item.id_chuc_vu === idChucVu) ||
-    quyetDinhLuong[0];
-
-  return toNumber(qdLuong?.bang_luong_chuc_vu?.luong);
+  return getLuongP1Snapshot(employee, payrollDate, idChucVu);
 };
 
+// Business: pipeline chi con 6 trang thai — Draft -> Generated -> Sent -> Employee
+// Reviewing -> Adjusted -> Locked. HR tu sinh/gui/khoa, khong con vong duyet cap tren.
 const assertEditable = (kyLuong: any) => {
   if (!kyLuong) throw new Error("KY_LUONG_NOT_FOUND");
-  if (["SUBMITTED", "APPROVED", "PUBLISHED", "LOCKED"].includes(kyLuong.trang_thai)) throw new Error("KY_LUONG_LOCKED");
+  if (kyLuong.trang_thai === "LOCKED") {
+    throw new Error("KY_LUONG_LOCKED");
+  }
   return kyLuong;
 };
 
@@ -163,6 +196,7 @@ const createKyLuong = async (body: any, user: any = {}) => {
     nam,
     ten_ky_luong: body.ten_ky_luong || `Bang luong thang ${thang}/${nam}`,
     ngay_khoa_luong: body.ngay_khoa_luong ? new Date(body.ngay_khoa_luong) : new Date(nam, thang - 1, 30),
+    han_dieu_chinh: body.han_dieu_chinh ? new Date(body.han_dieu_chinh) : null,
     trang_thai: "DRAFT",
     cccd_hr_tao: user.cccd,
   });
@@ -172,6 +206,20 @@ const createKyLuong = async (body: any, user: any = {}) => {
 
 const getKyLuong = async (filters: any = {}) =>
   (await bangluongRepository.getKyLuong(filters)).map(bangluongMapper.toKyLuongResponse);
+
+/** Payroll Period chi duoc sua khi con DRAFT/GENERATED (chua trinh duyet). */
+const updateKyLuong = async (id: string, body: any, user: any = {}) => {
+  bangluongValidation.validateUpdateKyLuong(body);
+  const kyLuong = assertEditable(await bangluongRepository.getKyLuongById(id));
+  const data: any = {};
+  if (body.ten_ky_luong !== undefined) data.ten_ky_luong = String(body.ten_ky_luong).trim();
+  if (body.ngay_khoa_luong !== undefined) data.ngay_khoa_luong = new Date(body.ngay_khoa_luong);
+  if (body.han_dieu_chinh !== undefined) data.han_dieu_chinh = body.han_dieu_chinh ? new Date(body.han_dieu_chinh) : null;
+  if (Object.keys(data).length === 0) throw new Error("NO_UPDATE_DATA");
+  const result = await bangluongRepository.updateKyLuong(id, data);
+  await auditTrailService.write({ user, hanh_dong: "UPDATE", doi_tuong: "ky_luong", id_doi_tuong: id, du_lieu_cu: kyLuong, du_lieu_moi: result });
+  return bangluongMapper.toKyLuongResponse(result);
+};
 
 const getKyLuongDetail = async (id: string, filters: any = {}) => {
   const kyLuong = await bangluongRepository.getKyLuongById(id);
@@ -183,7 +231,7 @@ const getKyLuongDetail = async (id: string, filters: any = {}) => {
   };
 };
 
-const generatePayroll = async (id: string, body: any = {}) => {
+const generatePayroll = async (id: string, body: any = {}, user: any = {}) => {
   const kyLuong = assertEditable(await bangluongRepository.getKyLuongById(id));
   if (!["DRAFT", "GENERATED"].includes(kyLuong.trang_thai)) {
     throw new Error("KY_LUONG_KHONG_DUOC_SINH_LAI");
@@ -215,8 +263,12 @@ const generatePayroll = async (id: string, body: any = {}) => {
   for (const row of khauTruNhanVien) {
     khauTruByEmployee.set(row.cccd_nv, [...(khauTruByEmployee.get(row.cccd_nv) || []), row]);
   }
-  const otRate = toNumber(cauHinhOt?.he_so || 1);
-  const otTaxable = Boolean(cauHinhOt?.co_tinh_thue ?? true);
+  // Business: OT chi con 3 loai (ngay thuong/cuoi tuan/ngay le) + he so ban dem cong them.
+  const otConfigByLoai = new Map(cauHinhOt.map((item: any) => [item.loai_ot, item]));
+  const otRateFor = (loai: string) => toNumber((otConfigByLoai.get(loai) as any)?.he_so ?? 1);
+  const otTaxableFor = (loai: string) => Boolean((otConfigByLoai.get(loai) as any)?.co_tinh_thue ?? true);
+  const otNightExtraRate = toNumber((otConfigByLoai.get("BAN_DEM") as any)?.he_so ?? 1) - 1;
+  const otNightTaxable = Boolean((otConfigByLoai.get("BAN_DEM") as any)?.co_tinh_thue ?? true);
   const payrollDate = cuoiThangExclusive(kyLuong.thang, kyLuong.nam);
   const tongHopRows = tongHopThuNhap.chi_tiet || [];
   const retroAdjustments = new Map(
@@ -243,6 +295,10 @@ const generatePayroll = async (id: string, body: any = {}) => {
     const paidLeaveDays = toNumber(attendance.so_ngay_nghi_huong_luong);
     const payableDays = Math.min(standardDays, actualDays + paidLeaveDays);
     const otHours = toNumber(attendance.so_gio_ot_thuc_te);
+    const otHoursNgayThuong = toNumber(attendance.so_gio_ot_ngay_thuong);
+    const otHoursCuoiTuan = toNumber(attendance.so_gio_ot_cuoi_tuan);
+    const otHoursNgayLe = toNumber(attendance.so_gio_ot_ngay_le);
+    const otHoursBanDem = toNumber(attendance.so_gio_ot_ban_dem);
     const luongThoiGian = standardDays > 0 ? ((p1 + p2 + p3) / standardDays) * payableDays : 0;
 
     const employeeRegimes = specialRegimes.filter((item: any) => item.cccd_nv === employee.cccd);
@@ -286,8 +342,19 @@ const generatePayroll = async (id: string, body: any = {}) => {
     const tongThuong = employeeThuongPhat.filter((item: any) => item.nhom_du_lieu === "THUONG").reduce((sum: number, item: any) => sum + toNumber(item.so_tien), 0);
     const tongTienPhat = employeeThuongPhat.filter((item: any) => item.nhom_du_lieu === "PHAT").reduce((sum: number, item: any) => sum + toNumber(item.so_tien), 0);
     const hourlyRate = standardDays > 0 ? (p1 + p2 + p3) / standardDays / 8 : 0;
-    const tongTienOt = Math.round(hourlyRate * otHours * otRate);
-    const tienOtChiuThue = otTaxable ? tongTienOt : 0;
+    // Tien OT theo tung loai (ngay thuong/cuoi tuan/ngay le) + phan cong them cho gio OT
+    // giao voi khung ban dem (stacking, khong thay the he so loai ngay).
+    const tienOtNgayThuong = hourlyRate * otHoursNgayThuong * otRateFor("NGAY_THUONG");
+    const tienOtCuoiTuan = hourlyRate * otHoursCuoiTuan * otRateFor("NGAY_NGHI");
+    const tienOtNgayLe = hourlyRate * otHoursNgayLe * otRateFor("NGAY_LE");
+    const tienOtBanDemCongThem = hourlyRate * otHoursBanDem * otNightExtraRate;
+    const tongTienOt = Math.round(tienOtNgayThuong + tienOtCuoiTuan + tienOtNgayLe + tienOtBanDemCongThem);
+    const tienOtChiuThue = Math.round(
+      (otTaxableFor("NGAY_THUONG") ? tienOtNgayThuong : 0) +
+        (otTaxableFor("NGAY_NGHI") ? tienOtCuoiTuan : 0) +
+        (otTaxableFor("NGAY_LE") ? tienOtNgayLe : 0) +
+        (otNightTaxable ? tienOtBanDemCongThem : 0),
+    );
     const tongThuNhap = Math.round(luongThoiGian + tongPhuCap + tongThuong + tongTienOt);
 
     const maternityDays = toNumber(attendance.so_ngay_nghi_thai_san);
@@ -379,60 +446,67 @@ const generatePayroll = async (id: string, body: any = {}) => {
 
   if (!rows.length) throw new Error("KHONG_CO_NHAN_VIEN_DE_TINH_LUONG");
   await bangluongRepository.upsertPhieuLuongMany(rows);
-  await bangluongRepository.updateKyLuong(id, { trang_thai: "GENERATED" });
+
+  // Payroll Version: moi lan sinh (hoac sinh lai khi con DRAFT/GENERATED) tao them 1 phien ban lich su.
+  for (const row of rows) {
+    const latest = await bangluongRepository.getLatestPhienBan(row.id_phieu_luong);
+    await bangluongRepository.createPhienBanLuong(row.id_phieu_luong, {
+      id_phien_ban: idPhienBan(),
+      so_phien_ban: (latest?.so_phien_ban || 0) + 1,
+      trang_thai: "DRAFT",
+      ly_do: latest ? "Sinh lai bang luong" : "Sinh bang luong lan dau",
+      cccd_nguoi_tao: user.cccd || null,
+      ...buildPayrollSnapshot(row),
+      du_lieu_day_du: row,
+    });
+  }
+
+  const data = await bangluongRepository.updateKyLuong(id, { trang_thai: "GENERATED" });
+  await auditTrailService.write({
+    user,
+    hanh_dong: "GENERATE_PAYROLL",
+    doi_tuong: "ky_luong",
+    id_doi_tuong: id,
+    du_lieu_cu: kyLuong,
+    du_lieu_moi: data,
+    ghi_chu: `Sinh bang luong cho ${rows.length} nhan vien`,
+  });
   return rows.map(bangluongMapper.toPhieuLuongResponse);
 };
 
+/** GENERATED -> SENT: HR gui phieu luong tam de nhan vien xem truoc/phan hoi. */
 const sendTemporaryPayslips = async (id: string, user: any = {}) => {
   const kyLuong = await bangluongRepository.getKyLuongById(id);
   if (!kyLuong) throw new Error("KY_LUONG_NOT_FOUND");
   if (kyLuong.trang_thai !== "GENERATED") throw new Error("KY_LUONG_NOT_GENERATED");
-  const data = await bangluongRepository.updateKyLuong(id, { trang_thai: "SENT_TEMP", ngay_cong_bo: new Date() });
+  const data = await bangluongRepository.updateKyLuong(id, { trang_thai: "SENT", ngay_gui_tam: new Date() });
   await auditTrailService.write({ user, hanh_dong: "SEND_TEMP_PAYSLIPS", doi_tuong: "ky_luong", id_doi_tuong: id, du_lieu_cu: kyLuong, du_lieu_moi: data });
   return bangluongMapper.toKyLuongResponse(data);
 };
 
-const submitKyLuong = async (id: string, user: any = {}) => {
+/**
+ * SENT/EMPLOYEE_REVIEWING/ADJUSTED -> LOCKED: trang thai cuoi cung, khong con phan hoi,
+ * khong the sua/sinh lai/xoa. HR tu khoa, khong con vong duyet cap tren (Business).
+ * Payroll Version: phien ban moi nhat cua tung phieu_luong trong ky duoc danh dau PUBLISHED
+ * (chi 1 phien ban duoc cong bo tai 1 thoi diem — phien ban PUBLISHED truoc do tu dong SUPERSEDED).
+ */
+const lockKyLuong = async (id: string, user: any = {}) => {
   const kyLuong = await bangluongRepository.getKyLuongById(id);
   if (!kyLuong) throw new Error("KY_LUONG_NOT_FOUND");
-  if (kyLuong.trang_thai !== "SENT_TEMP") throw new Error("KY_LUONG_CHUA_GUI_PHIEU_TAM");
+  if (!temporaryPayslipStatuses.includes(kyLuong.trang_thai)) throw new Error("KY_LUONG_NOT_GENERATED");
   if (await bangluongRepository.countOpenPayrollFeedback(id)) throw new Error("CON_PHAN_HOI_LUONG_CHUA_XU_LY");
-  const data = await bangluongRepository.updateKyLuong(id, { trang_thai: "SUBMITTED", ngay_gui_duyet: new Date() });
-  await auditTrailService.write({ user, hanh_dong: "SUBMIT", doi_tuong: "ky_luong", id_doi_tuong: id, du_lieu_cu: kyLuong, du_lieu_moi: data });
+
+  const phieuLuongList = await bangluongRepository.getPhieuLuong({ id_ky_luong: id });
+  for (const phieu of phieuLuongList) {
+    const latest = await bangluongRepository.getLatestPhienBan(phieu.id_phieu_luong);
+    if (latest && latest.trang_thai !== "PUBLISHED") {
+      await bangluongRepository.publishPhienBanLuong(phieu.id_phieu_luong, latest.id_phien_ban);
+    }
+  }
+
+  const data = await bangluongRepository.updateKyLuong(id, { trang_thai: "LOCKED", ngay_khoa: new Date() });
+  await auditTrailService.write({ user, hanh_dong: "LOCK", doi_tuong: "ky_luong", id_doi_tuong: id, du_lieu_cu: kyLuong, du_lieu_moi: data });
   return bangluongMapper.toKyLuongResponse(data);
-};
-
-const approveKyLuong = async (id: string, user: any = {}) => {
-  const kyLuong = await bangluongRepository.getKyLuongById(id);
-  if (!kyLuong) throw new Error("KY_LUONG_NOT_FOUND");
-  if (kyLuong.trang_thai !== "SUBMITTED") throw new Error("KY_LUONG_NOT_SUBMITTED");
-  const data = await bangluongRepository.updateKyLuong(id, { trang_thai: "LOCKED", cccd_nguoi_duyet: user.cccd, ngay_duyet: new Date(), ngay_khoa: new Date(), ly_do_tu_choi: null });
-  await auditTrailService.write({ user, hanh_dong: "APPROVE_AND_LOCK", doi_tuong: "ky_luong", id_doi_tuong: id, du_lieu_cu: kyLuong, du_lieu_moi: data });
-  return bangluongMapper.toKyLuongResponse(data);
-};
-
-const rejectKyLuong = async (id: string, body: any, user: any = {}) => {
-  const kyLuong = await bangluongRepository.getKyLuongById(id);
-  if (!kyLuong) throw new Error("KY_LUONG_NOT_FOUND");
-  if (kyLuong.trang_thai !== "SUBMITTED") throw new Error("KY_LUONG_NOT_SUBMITTED");
-  if (!body.ly_do_tu_choi) throw new Error("LY_DO_TU_CHOI_REQUIRED");
-  const data = await bangluongRepository.updateKyLuong(id, { trang_thai: "SENT_TEMP", cccd_nguoi_duyet: user.cccd, ngay_duyet: new Date(), ly_do_tu_choi: body.ly_do_tu_choi });
-  await auditTrailService.write({ user, hanh_dong: "REJECT", doi_tuong: "ky_luong", id_doi_tuong: id, du_lieu_cu: kyLuong, du_lieu_moi: data });
-  return bangluongMapper.toKyLuongResponse(data);
-};
-
-const publishKyLuong = async (id: string) => {
-  const kyLuong = await bangluongRepository.getKyLuongById(id);
-  if (!kyLuong) throw new Error("KY_LUONG_NOT_FOUND");
-  if (kyLuong.trang_thai !== "GENERATED") throw new Error("KY_LUONG_NOT_GENERATED");
-  return sendTemporaryPayslips(id);
-};
-
-const lockKyLuong = async (id: string) => {
-  const kyLuong = await bangluongRepository.getKyLuongById(id);
-  if (!kyLuong) throw new Error("KY_LUONG_NOT_FOUND");
-  if (kyLuong.trang_thai !== "LOCKED") throw new Error("KY_LUONG_NOT_APPROVED");
-  return bangluongMapper.toKyLuongResponse(kyLuong);
 };
 
 const getPhieuLuong = async (filters: any = {}) =>
@@ -447,51 +521,108 @@ const getPayrollFeedbackDetail = async (id: string) => {
   return bangluongMapper.toPayrollFeedbackResponse(data);
 };
 
-const temporaryPayslipStatuses = ["SENT_TEMP", "TEMP_SENT", "GUI_PHIEU_TAM", "WAITING_FEEDBACK"];
-const employeeVisiblePayrollStatuses = [...temporaryPayslipStatuses, "LOCKED", "PUBLISHED", "OFFICIAL"];
+/** Nhan vien duoc gui/xem phan hoi tu luc gui (Sent) den khi khoa (Locked). */
+const temporaryPayslipStatuses = ["SENT", "EMPLOYEE_REVIEWING", "ADJUSTED"];
+/** Phieu luong chinh thuc, read-only, chi xem duoc tu luc Locked (khong con vong Publish rieng). */
+const officialPayslipStatuses = ["LOCKED"];
+const employeeVisiblePayrollStatuses = [...temporaryPayslipStatuses, ...officialPayslipStatuses];
 
 const getMyPhieuLuong = async (user: any, filters: any = {}) =>
   (await bangluongRepository.getPhieuLuong({ ...filters, cccd_nv: user.cccd }))
     .filter((item: any) => employeeVisiblePayrollStatuses.includes(item.ky_luong?.trang_thai))
     .map(bangluongMapper.toPhieuLuongResponse);
 
+/** Nhan vien gui yeu cau dieu chinh phieu luong tam — chi truoc han_dieu_chinh; tu dong chuyen ky sang Employee Reviewing. */
 const createPayrollFeedback = async (idPhieuLuong: string, body: any, user: any = {}) => {
   if (!body.noi_dung) throw new Error("NOI_DUNG_REQUIRED");
   const rows = await bangluongRepository.getPhieuLuong({ cccd_nv: user.cccd });
   const phieu = rows.find((item: any) => item.id_phieu_luong === idPhieuLuong);
   if (!phieu) throw new Error("PHIEU_LUONG_NOT_FOUND");
-  if (!temporaryPayslipStatuses.includes(phieu.ky_luong?.trang_thai)) throw new Error("PHIEU_LUONG_NOT_TEMP");
+  const kyLuong = phieu.ky_luong;
+  if (!temporaryPayslipStatuses.includes(kyLuong?.trang_thai)) throw new Error("PHIEU_LUONG_NOT_TEMP");
+  if (kyLuong?.han_dieu_chinh && new Date() > new Date(kyLuong.han_dieu_chinh)) {
+    throw new Error("QUA_HAN_DIEU_CHINH");
+  }
   const data = await bangluongRepository.createPhanHoiLuong({
     id_phan_hoi: `PHL${String((await bangluongRepository.countPhanHoiLuong()) + 1).padStart(8, "0")}`,
     id_ky_luong: phieu.id_ky_luong,
     id_phieu_luong: idPhieuLuong,
     cccd_nv: user.cccd,
     noi_dung: String(body.noi_dung),
+    tep_dinh_kem: body.tep_dinh_kem || null,
   });
+  if (kyLuong.trang_thai === "SENT") {
+    await bangluongRepository.updateKyLuong(kyLuong.id_ky_luong, { trang_thai: "EMPLOYEE_REVIEWING" });
+  }
   await auditTrailService.write({ user, hanh_dong: "EMPLOYEE_PAYROLL_FEEDBACK", doi_tuong: "phan_hoi_phieu_luong", id_doi_tuong: data.id_phan_hoi, du_lieu_moi: data });
   return data;
 };
 
-const adjustPayrollFeedback = async (idPhanHoi: string, body: any, user: any = {}) => {
-  const exists = await bangluongRepository.getPhanHoiLuongById(idPhanHoi);
-  if (!exists) throw new Error("PHAN_HOI_LUONG_NOT_FOUND");
-  if (!temporaryPayslipStatuses.includes(exists.ky_luong.trang_thai)) throw new Error("PHIEU_LUONG_NOT_TEMP");
-  if (exists.trang_thai !== "OPEN") throw new Error("PHAN_HOI_LUONG_DA_XU_LY");
-
-  const current = exists.phieu_luong;
+/** Cong thuc dieu chinh (khong doi) — dung chung cho ca preview (khong ghi DB) va apply (co ghi DB). */
+const computeAdjustedPayroll = (current: any, body: any) => {
   const tang = toNumber(body.dieu_chinh_ky_truoc_tang ?? body.tang ?? current.dieu_chinh_ky_truoc_tang);
   const giam = toNumber(body.dieu_chinh_ky_truoc_giam ?? body.giam ?? current.dieu_chinh_ky_truoc_giam);
+  if (tang < 0 || giam < 0) throw new Error("DIEU_CHINH_KHONG_HOP_LE");
   const lyDo = body.ly_do_dieu_chinh_ky_truoc || body.ly_do || body.phan_hoi_hr || body.huong_xu_ly || null;
   const baseNet =
     toNumber(current.luong_thuc_linh) -
     toNumber(current.dieu_chinh_ky_truoc_tang) +
     toNumber(current.dieu_chinh_ky_truoc_giam);
+  const luongThucLinhMoi = Math.round(baseNet + tang - giam);
+  // Business/Phase-1 audit: khong duoc de dieu chinh tao ra luong thuc linh am.
+  if (luongThucLinhMoi < 0) throw new Error("DIEU_CHINH_TAO_LUONG_AM");
+  return { tang, giam, lyDo, luongThucLinhMoi };
+};
+
+const assertPhanHoiActionable = (exists: any) => {
+  if (!temporaryPayslipStatuses.includes(exists.ky_luong.trang_thai)) throw new Error("PHIEU_LUONG_NOT_TEMP");
+  if (exists.trang_thai !== "OPEN") throw new Error("PHAN_HOI_LUONG_DA_XU_LY");
+};
+
+/** Payroll Difference Preview — xem truoc Old vs New vs Chenh lech TRUOC KHI ghi nhan, khong doi du lieu. */
+const previewPayrollAdjustment = async (idPhanHoi: string, body: any = {}) => {
+  const exists = await bangluongRepository.getPhanHoiLuongById(idPhanHoi);
+  if (!exists) throw new Error("PHAN_HOI_LUONG_NOT_FOUND");
+  assertPhanHoiActionable(exists);
+  const current = exists.phieu_luong;
+  const { luongThucLinhMoi } = computeAdjustedPayroll(current, body);
+  const oldSnap = buildPayrollSnapshot(current);
+  const newSnap = { ...oldSnap, luong_thuc_linh: luongThucLinhMoi };
+  return {
+    phan_hoi: bangluongMapper.toPayrollFeedbackResponse(exists),
+    so_sanh: diffPayrollSnapshots(oldSnap, newSnap),
+  };
+};
+
+const adjustPayrollFeedback = async (idPhanHoi: string, body: any, user: any = {}) => {
+  const exists = await bangluongRepository.getPhanHoiLuongById(idPhanHoi);
+  if (!exists) throw new Error("PHAN_HOI_LUONG_NOT_FOUND");
+  assertPhanHoiActionable(exists);
+
+  const current = exists.phieu_luong;
+  const { tang, giam, lyDo, luongThucLinhMoi } = computeAdjustedPayroll(current, body);
+  const oldSnap = buildPayrollSnapshot(current);
 
   const phieuLuong = await bangluongRepository.updatePhieuLuong(current.id_phieu_luong, {
     dieu_chinh_ky_truoc_tang: tang,
     dieu_chinh_ky_truoc_giam: giam,
     ly_do_dieu_chinh_ky_truoc: lyDo,
-    luong_thuc_linh: Math.round(baseNet + tang - giam),
+    luong_thuc_linh: luongThucLinhMoi,
+  });
+  const newSnap = buildPayrollSnapshot(phieuLuong);
+  const soSanh = diffPayrollSnapshots(oldSnap, newSnap);
+
+  // Payroll Version: moi dieu chinh duoc duyet tao them 1 phien ban lich su, gan voi yeu cau dieu chinh.
+  const latest = await bangluongRepository.getLatestPhienBan(current.id_phieu_luong);
+  const phienBanMoi = await bangluongRepository.createPhienBanLuong(current.id_phieu_luong, {
+    id_phien_ban: idPhienBan(),
+    so_phien_ban: (latest?.so_phien_ban || 0) + 1,
+    trang_thai: "DRAFT",
+    ly_do: lyDo || "Dieu chinh theo phan hoi cua nhan vien",
+    id_phan_hoi: idPhanHoi,
+    cccd_nguoi_tao: user.cccd || null,
+    ...newSnap,
+    du_lieu_day_du: phieuLuong,
   });
 
   const feedback = await bangluongRepository.updatePhanHoiLuong(idPhanHoi, {
@@ -501,17 +632,24 @@ const adjustPayrollFeedback = async (idPhanHoi: string, body: any, user: any = {
     cccd_hr_xu_ly: user.cccd || null,
     resolved_at: new Date(),
   });
+  // Business: sau khi HR dieu chinh theo phan hoi, ky luong chuyen sang Adjusted.
+  if (exists.ky_luong.trang_thai !== "ADJUSTED") {
+    await bangluongRepository.updateKyLuong(exists.ky_luong.id_ky_luong, { trang_thai: "ADJUSTED" });
+  }
   await auditTrailService.write({
     user,
     hanh_dong: "ADJUST_PAYROLL_FEEDBACK",
     doi_tuong: "phan_hoi_phieu_luong",
     id_doi_tuong: idPhanHoi,
     du_lieu_cu: exists,
-    du_lieu_moi: { feedback, phieu_luong: phieuLuong },
+    du_lieu_moi: { feedback, phieu_luong: phieuLuong, phien_ban: phienBanMoi },
+    ghi_chu: `Tao phien ban so ${phienBanMoi.so_phien_ban}`,
   });
   return {
     phan_hoi: bangluongMapper.toPayrollFeedbackResponse(feedback),
     phieu_luong: bangluongMapper.toPhieuLuongResponse(phieuLuong),
+    phien_ban: bangluongMapper.toPhienBanResponse(phienBanMoi),
+    so_sanh: soSanh,
   };
 };
 
@@ -532,22 +670,45 @@ const resolvePayrollFeedback = async (idPhanHoi: string, body: any, user: any = 
   return data;
 };
 
+/** Payroll History — xem toan bo lich su phien ban cua 1 phieu luong. */
+const getPhienBanList = async (idPhieuLuong: string) => {
+  const phieu = await bangluongRepository.getPhieuLuongById(idPhieuLuong);
+  if (!phieu) throw new Error("PHIEU_LUONG_NOT_FOUND");
+  const data = await bangluongRepository.getPhienBanList(idPhieuLuong);
+  return data.map(bangluongMapper.toPhienBanResponse);
+};
+
+/** Payroll History — so sanh 2 phien ban bat ky cua CUNG 1 phieu luong. */
+const comparePhienBan = async (idPhienBanA: string, idPhienBanB: string) => {
+  const [a, b] = await Promise.all([
+    bangluongRepository.getPhienBanById(idPhienBanA),
+    bangluongRepository.getPhienBanById(idPhienBanB),
+  ]);
+  if (!a || !b) throw new Error("PHIEN_BAN_NOT_FOUND");
+  if (a.id_phieu_luong !== b.id_phieu_luong) throw new Error("PHIEN_BAN_KHONG_CUNG_PHIEU_LUONG");
+  return {
+    phien_ban_cu: bangluongMapper.toPhienBanResponse(a),
+    phien_ban_moi: bangluongMapper.toPhienBanResponse(b),
+    so_sanh: diffPayrollSnapshots(buildPayrollSnapshot(a), buildPayrollSnapshot(b)),
+  };
+};
+
 export const bangluongService = {
   createKyLuong,
+  updateKyLuong,
   getKyLuong,
   getKyLuongDetail,
   generatePayroll,
   sendTemporaryPayslips,
-  submitKyLuong,
-  approveKyLuong,
-  rejectKyLuong,
-  publishKyLuong,
   lockKyLuong,
   getPhieuLuong,
   getMyPhieuLuong,
   getPayrollFeedback,
   getPayrollFeedbackDetail,
   createPayrollFeedback,
+  previewPayrollAdjustment,
   adjustPayrollFeedback,
   resolvePayrollFeedback,
+  getPhienBanList,
+  comparePhienBan,
 };

@@ -1,10 +1,10 @@
-import { CalendarOutlined, ReloadOutlined } from "@ant-design/icons";
-import { Button, Card, Col, Form, InputNumber, Row, Space, Statistic, Table, Tag, Typography, message } from "antd";
+import { CalendarOutlined, FileTextOutlined, ReloadOutlined, ScheduleOutlined } from "@ant-design/icons";
+import { Button, Card, Col, Form, InputNumber, Row, Table, Tag, message } from "antd";
 import { useEffect, useState } from "react";
 import { useTheme } from "../../context/giaodiencontext";
 import { getNgayNghiLeReport } from "../../services/api.baocaonhansu";
-
-const { Title, Text } = Typography;
+import PageHeader from "../../components/common/PageHeader";
+import StatTile from "../../components/common/StatTile";
 
 export default function HRNgayNghiLePage() {
   const { isDark } = useTheme();
@@ -43,32 +43,25 @@ export default function HRNgayNghiLePage() {
   return (
     <div style={{ minHeight: "100vh", background: colors.bg, padding: 24 }}>
       {contextHolder}
-      <Card style={{ borderRadius: 24, background: colors.card, borderColor: colors.border, marginBottom: 20 }}>
-        <Row justify="space-between" align="middle" gutter={[16, 16]}>
-          <Col>
-            <Space size={16}>
-              <div style={{ width: 58, height: 58, borderRadius: 18, display: "grid", placeItems: "center", background: "linear-gradient(135deg,#f59e0b,#ef4444)", color: "#fff", fontSize: 24 }}>
-                <CalendarOutlined />
-              </div>
-              <Space direction="vertical" size={2}>
-                <Title level={3} style={{ margin: 0, color: colors.text }}>Ngày nghỉ lễ</Title>
-                <Text style={{ color: colors.sub }}>Lịch nghỉ lễ theo năm và số ngày nghỉ hưởng lương.</Text>
-              </Space>
-            </Space>
-          </Col>
-          <Col>
+      <div style={{ marginBottom: 20 }}>
+        <PageHeader
+          isDark={isDark}
+          icon={<CalendarOutlined />}
+          title="Ngày nghỉ lễ"
+          subtitle="Lịch nghỉ lễ theo năm và số ngày nghỉ hưởng lương."
+          extra={
             <Form form={form} layout="inline">
               <Form.Item name="nam"><InputNumber min={1900} addonBefore="Năm" /></Form.Item>
               <Button icon={<ReloadOutlined />} onClick={fetchData} style={{ borderRadius: 14 }}>Tải dữ liệu</Button>
             </Form>
-          </Col>
-        </Row>
-      </Card>
+          }
+        />
+      </div>
 
       <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
-        <Col xs={24} md={8}><Card style={{ borderRadius: 22, background: colors.card, borderColor: colors.border }}><Statistic title="Tổng ngày lễ" value={summary.tong_ngay_le || 0} /></Card></Col>
-        <Col xs={24} md={8}><Card style={{ borderRadius: 22, background: colors.card, borderColor: colors.border }}><Statistic title="Tổng số ngày nghỉ" value={summary.tong_so_ngay_nghi || 0} /></Card></Col>
-        <Col xs={24} md={8}><Card style={{ borderRadius: 22, background: colors.card, borderColor: colors.border }}><Statistic title="Đang hoạt động" value={summary.dang_hoat_dong || 0} /></Card></Col>
+        <Col xs={24} md={8}><StatTile isDark={isDark} color="#2563eb" icon={<CalendarOutlined />} title="Tổng ngày lễ" value={summary.tong_ngay_le || 0} /></Col>
+        <Col xs={24} md={8}><StatTile isDark={isDark} color="#0d9488" icon={<ScheduleOutlined />} title="Tổng số ngày nghỉ" value={summary.tong_so_ngay_nghi || 0} /></Col>
+        <Col xs={24} md={8}><StatTile isDark={isDark} color="#16a34a" icon={<FileTextOutlined />} title="Đang hoạt động" value={summary.dang_hoat_dong || 0} /></Col>
       </Row>
 
       <Card style={{ borderRadius: 24, background: colors.card, borderColor: colors.border }}>

@@ -1,43 +1,47 @@
 import {
+  Alert,
   Button,
   Card,
   Col,
-  Empty,
   Form,
   Input,
   InputNumber,
   Popconfirm,
   Row,
+  Select,
   Space,
-  Statistic,
   Table,
   Tabs,
   Tag,
-  Typography,
   message,
 } from "antd";
-import { DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined, SettingOutlined } from "@ant-design/icons";
+import {
+  BarChartOutlined,
+  DeleteOutlined,
+  EditOutlined,
+  PlusOutlined,
+  ReloadOutlined,
+  SettingOutlined,
+  UnorderedListOutlined,
+} from "@ant-design/icons";
 import { useEffect, useMemo, useState } from "react";
 import FormModalLayout from "../../components/common/bocucmodalbieumau";
+import PageHeader from "../../components/common/PageHeader";
+import StatTile from "../../components/common/StatTile";
+import EmptyState from "../../components/common/EmptyState";
 import { useTheme } from "../../context/giaodiencontext";
-import { P2API } from "../../services/api.p2";
 import { P3API } from "../../services/api.p3";
-
-const { Title, Text } = Typography;
-const money = (v?: number) => new Intl.NumberFormat("vi-VN").format(Number(v || 0));
 
 export default function AdminP3ConfigPage() {
   const { isDark } = useTheme();
   const [heSoForm] = Form.useForm();
-  const [luongForm] = Form.useForm();
-  const [groupForm] = Form.useForm();
+  const [kpiForm] = Form.useForm();
   const [heSo, setHeSo] = useState<any[]>([]);
-  const [groups, setGroups] = useState<any[]>([]);
+  const [kpiCatalog, setKpiCatalog] = useState<any[]>([]);
   const [editingHeSo, setEditingHeSo] = useState<any>(null);
-  const [editingGroup, setEditingGroup] = useState<any>(null);
+  const [editingKpi, setEditingKpi] = useState<any>(null);
   const [heSoOpen, setHeSoOpen] = useState(false);
-  const [luongOpen, setLuongOpen] = useState(false);
-  const [groupOpen, setGroupOpen] = useState(false);
+  const [kpiOpen, setKpiOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [messageApi, contextHolder] = message.useMessage();
@@ -46,28 +50,23 @@ export default function AdminP3ConfigPage() {
     page: isDark ? "#0f172a" : "#f5f7fb",
     card: isDark ? "#1e293b" : "#ffffff",
     border: isDark ? "#334155" : "#e5e7eb",
-    text: isDark ? "#f8fafc" : "#0f172a",
-    sub: isDark ? "#94a3b8" : "#64748b",
   };
 
   const stats = useMemo(
     () => ({
       heSo: heSo.length,
-      groups: groups.length,
-      configured: groups.filter((item) => Number(item.luong_p3_toi_da || 0) > 0).length,
+      kpiCatalog: kpiCatalog.length,
+      kpiActive: kpiCatalog.filter((item) => item.trang_thai === "AP_DUNG").length,
     }),
-    [heSo, groups],
+    [heSo, kpiCatalog],
   );
 
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [heSoRes, groupRes] = await Promise.all([
-        P3API.listHeSo(),
-        P2API.listJobGroups(),
-      ]);
+      const [heSoRes, kpiRes] = await Promise.all([P3API.listHeSo(), P3API.listKpi()]);
       setHeSo(heSoRes.data?.data || []);
-      setGroups(groupRes.data?.data || []);
+      setKpiCatalog(kpiRes.data?.data || []);
     } catch (error: any) {
       messageApi.error(error.response?.data?.message || "Không tải được cấu hình P3");
     } finally {
@@ -101,53 +100,6 @@ export default function AdminP3ConfigPage() {
     }
   };
 
-  const openLuong = (record: any) => {
-    setEditingGroup(record);
-    luongForm.setFieldsValue({ luong_p3_toi_da: Number(record.luong_p3_toi_da || 0) });
-    setLuongOpen(true);
-  };
-
-  const openGroup = () => {
-    groupForm.resetFields();
-    setGroupOpen(true);
-  };
-
-  const submitLuong = async (values: any) => {
-    if (!editingGroup) return;
-    setSaving(true);
-    try {
-      await P3API.updateNhomChucDanhP3(editingGroup.id_nhom_chuc_danh, values);
-      messageApi.success("Đã cập nhật lương P3 nhóm chức danh");
-      setLuongOpen(false);
-      await fetchData();
-    } catch (error: any) {
-      messageApi.error(error.response?.data?.message || "Không lưu được lương P3");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const submitGroup = async (values: any) => {
-    setSaving(true);
-    try {
-      await P2API.createJobGroup({
-        id_nhom_chuc_danh: values.id_nhom_chuc_danh,
-        ten_nhom: values.ten_nhom,
-        mo_ta: values.mo_ta,
-      });
-      await P3API.updateNhomChucDanhP3(values.id_nhom_chuc_danh, {
-        luong_p3_toi_da: values.luong_p3_toi_da,
-      });
-      messageApi.success("Đã tạo nhóm chức danh và cấu hình lương P3");
-      setGroupOpen(false);
-      await fetchData();
-    } catch (error: any) {
-      messageApi.error(error.response?.data?.message || "Không tạo được nhóm chức danh P3");
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const removeHeSo = async (id: string) => {
     try {
       await P3API.deleteHeSo(id);
@@ -158,32 +110,62 @@ export default function AdminP3ConfigPage() {
     }
   };
 
+  const openKpi = (record?: any) => {
+    setEditingKpi(record || null);
+    kpiForm.resetFields();
+    kpiForm.setFieldsValue(record || { trang_thai: "AP_DUNG" });
+    setKpiOpen(true);
+  };
+
+  const submitKpi = async (values: any) => {
+    setSaving(true);
+    try {
+      if (editingKpi) await P3API.updateKpi(editingKpi.id, values);
+      else await P3API.createKpi(values);
+      messageApi.success("Đã lưu KPI trong danh mục");
+      setKpiOpen(false);
+      await fetchData();
+    } catch (error: any) {
+      messageApi.error(error.response?.data?.message || "Không lưu được KPI");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const removeKpi = async (id: string) => {
+    try {
+      await P3API.deleteKpi(id);
+      messageApi.success("Đã xóa KPI khỏi danh mục");
+      await fetchData();
+    } catch (error: any) {
+      messageApi.error(error.response?.data?.message || "Không thể xóa KPI đang được sử dụng");
+    }
+  };
+
   return (
     <div style={{ minHeight: "100vh", background: colors.page, padding: 24 }}>
       {contextHolder}
       <Space direction="vertical" size={18} style={{ width: "100%" }}>
-        <Card style={{ borderRadius: 20, border: `1px solid ${colors.border}`, background: colors.card }}>
-          <Row justify="space-between" align="middle" gutter={[16, 16]}>
-            <Col>
-              <Space size={14}>
-                <div style={{ width: 54, height: 54, borderRadius: 14, display: "grid", placeItems: "center", background: "#0f766e", color: "#fff", fontSize: 22 }}>
-                  <SettingOutlined />
-                </div>
-                <Space direction="vertical" size={2}>
-                  <Title level={3} style={{ margin: 0, color: colors.text }}>Cấu hình P3</Title>
-                  <Text style={{ color: colors.sub }}>Thiết lập bảng hệ số và lương P3 tối đa. KPI đầu tháng do trưởng phòng nhập trực tiếp cho từng nhân viên.</Text>
-                </Space>
-              </Space>
-            </Col>
-            <Col><Button icon={<ReloadOutlined />} onClick={fetchData}>Tải lại</Button></Col>
-          </Row>
-        </Card>
+        <PageHeader
+          isDark={isDark}
+          icon={<SettingOutlined />}
+          title="Cấu hình P3"
+          subtitle="Thiết lập bảng hệ số điểm→hệ số và danh mục KPI dùng chung. HR chọn từ danh mục này khi nhập KPI đầu tháng."
+          extra={<Button icon={<ReloadOutlined />} onClick={fetchData} style={{ borderRadius: 12 }}>Tải lại</Button>}
+        />
 
         <Row gutter={[16, 16]}>
-          <Col xs={24} md={8}><Card style={{ borderRadius: 18, background: colors.card }}><Statistic title="Mức hệ số" value={stats.heSo} /></Card></Col>
-          <Col xs={24} md={8}><Card style={{ borderRadius: 18, background: colors.card }}><Statistic title="Nhóm chức danh" value={stats.groups} /></Card></Col>
-          <Col xs={24} md={8}><Card style={{ borderRadius: 18, background: colors.card }}><Statistic title="Đã có P3" value={stats.configured} /></Card></Col>
+          <Col xs={24} md={8}><StatTile isDark={isDark} color="#2563eb" icon={<BarChartOutlined />} title="Mức hệ số" value={stats.heSo} /></Col>
+          <Col xs={24} md={8}><StatTile isDark={isDark} color="#0d9488" icon={<UnorderedListOutlined />} title="KPI trong danh mục" value={stats.kpiCatalog} /></Col>
+          <Col xs={24} md={8}><StatTile isDark={isDark} color="#7c3aed" icon={<BarChartOutlined />} title="KPI đang áp dụng" value={stats.kpiActive} /></Col>
         </Row>
+
+        <Alert
+          type="info"
+          showIcon
+          message="Lương P3 tối đa theo nhóm chức danh: chưa thể quản lý ở đây"
+          description="Backend chỉ có API cập nhật (PUT) khi đã biết trước mã nhóm chức danh, không có API liệt kê/tạo nhóm chức danh (Backend Gap — xem docs/backend-gap-p3.md, mục 3). Không hiển thị màn hình này để tránh dữ liệu giả."
+        />
 
         <Card style={{ borderRadius: 20, border: `1px solid ${colors.border}`, background: colors.card }}>
           <Tabs
@@ -198,7 +180,7 @@ export default function AdminP3ConfigPage() {
                       rowKey="id"
                       loading={loading}
                       dataSource={heSo}
-                      locale={{ emptyText: <Empty description="Chưa có hệ số KPI P3" /> }}
+                      locale={{ emptyText: <EmptyState message="Chưa có hệ số KPI P3" /> }}
                       columns={[
                         { title: "Mã", dataIndex: "id" },
                         { title: "Từ điểm", dataIndex: "diem_tu" },
@@ -223,22 +205,33 @@ export default function AdminP3ConfigPage() {
                 ),
               },
               {
-                key: "salary",
-                label: "Lương P3 theo nhóm",
+                key: "kpi",
+                label: "Danh mục KPI",
                 children: (
                   <Space direction="vertical" size={14} style={{ width: "100%" }}>
-                    <Button type="primary" icon={<PlusOutlined />} onClick={openGroup}>Thêm nhóm chức danh</Button>
+                    <Button type="primary" icon={<PlusOutlined />} onClick={() => openKpi()}>Thêm KPI</Button>
                     <Table
-                      rowKey="id_nhom_chuc_danh"
+                      rowKey="id"
                       loading={loading}
-                      dataSource={groups}
-                      locale={{ emptyText: <Empty description="Chưa có nhóm chức danh" /> }}
+                      dataSource={kpiCatalog}
+                      locale={{ emptyText: <EmptyState message="Chưa có KPI nào trong danh mục" description="HR sẽ không có tuỳ chọn nào khi nhập KPI cho tới khi có ít nhất 1 KPI ở đây." /> }}
                       columns={[
-                        { title: "Mã nhóm", dataIndex: "id_nhom_chuc_danh" },
-                        { title: "Tên nhóm", dataIndex: "ten_nhom" },
-                        { title: "Lương P3 tối đa", dataIndex: "luong_p3_toi_da", render: (v) => `${money(v)} VND` },
-                        { title: "Chức vụ", render: (_, r) => (r.chuc_vu || []).map((cv: any) => cv.ten_chuc_vu).join(", ") || "--" },
-                        { title: "Thao tác", render: (_, record) => <Button icon={<EditOutlined />} onClick={() => openLuong(record)}>Sửa P3</Button> },
+                        { title: "Mã KPI", dataIndex: "id" },
+                        { title: "Tên KPI", dataIndex: "ten_kpi" },
+                        { title: "Đơn vị tính", dataIndex: "don_vi_tinh" },
+                        { title: "Trạng thái", dataIndex: "trang_thai", render: (v) => <Tag color={v === "AP_DUNG" ? "blue" : "default"}>{v}</Tag> },
+                        { title: "Mô tả", dataIndex: "mo_ta", ellipsis: true },
+                        {
+                          title: "Thao tác",
+                          render: (_, record) => (
+                            <Space>
+                              <Button icon={<EditOutlined />} onClick={() => openKpi(record)} />
+                              <Popconfirm title="Xóa KPI này khỏi danh mục?" onConfirm={() => removeKpi(record.id)}>
+                                <Button danger icon={<DeleteOutlined />} />
+                              </Popconfirm>
+                            </Space>
+                          ),
+                        },
                       ]}
                     />
                   </Space>
@@ -256,44 +249,28 @@ export default function AdminP3ConfigPage() {
             <Col xs={24} md={12}><Form.Item name="he_so" label="Hệ số" rules={[{ required: true, message: "Nhập hệ số" }]}><InputNumber min={0} step={0.1} style={{ width: "100%" }} /></Form.Item></Col>
             <Col xs={24} md={12}><Form.Item name="diem_tu" label="Từ điểm" rules={[{ required: true, message: "Nhập điểm bắt đầu" }]}><InputNumber min={0} style={{ width: "100%" }} /></Form.Item></Col>
             <Col xs={24} md={12}><Form.Item name="diem_den" label="Đến điểm" rules={[{ required: true, message: "Nhập điểm kết thúc" }]}><InputNumber min={0} style={{ width: "100%" }} /></Form.Item></Col>
-            <Col xs={24} md={12}><Form.Item name="trang_thai" label="Trạng thái"><Input placeholder="AP_DUNG" /></Form.Item></Col>
+            <Col xs={24} md={12}>
+              <Form.Item name="trang_thai" label="Trạng thái">
+                <Select options={[{ value: "AP_DUNG", label: "Áp dụng" }, { value: "NGUNG_AP_DUNG", label: "Ngừng áp dụng" }]} />
+              </Form.Item>
+            </Col>
             <Col span={24}><Form.Item name="mo_ta" label="Mô tả"><Input.TextArea rows={3} /></Form.Item></Col>
           </Row>
         </Form>
       </FormModalLayout>
 
-      <FormModalLayout open={luongOpen} setOpen={setLuongOpen} isDark={isDark} title="Cập nhật lương P3 nhóm chức danh" width={620} loading={saving} onSubmit={() => luongForm.submit()} submitText="Lưu P3">
-        <Form form={luongForm} layout="vertical" onFinish={submitLuong}>
-          <Text strong>{editingGroup?.ten_nhom}</Text>
-          <Form.Item name="luong_p3_toi_da" label="Lương P3 tối đa" rules={[{ required: true, message: "Nhập lương P3" }]} style={{ marginTop: 16 }}>
-            <InputNumber min={0} style={{ width: "100%" }} formatter={(v) => `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ",")} />
-          </Form.Item>
-        </Form>
-      </FormModalLayout>
-
-      <FormModalLayout open={groupOpen} setOpen={setGroupOpen} isDark={isDark} title="Thêm nhóm chức danh P3" width={720} loading={saving} onSubmit={() => groupForm.submit()} submitText="Tạo nhóm">
-        <Form form={groupForm} layout="vertical" onFinish={submitGroup}>
+      <FormModalLayout open={kpiOpen} setOpen={setKpiOpen} isDark={isDark} title={editingKpi ? "Cập nhật KPI" : "Thêm KPI vào danh mục"} width={720} loading={saving} onSubmit={() => kpiForm.submit()} submitText="Lưu KPI">
+        <Form form={kpiForm} layout="vertical" onFinish={submitKpi}>
           <Row gutter={14}>
+            <Col xs={24} md={12}><Form.Item name="id" label="Mã KPI" rules={[{ required: !editingKpi, message: "Nhập mã KPI" }]}><Input disabled={!!editingKpi} placeholder="KPI_MOI" maxLength={10} /></Form.Item></Col>
+            <Col xs={24} md={12}><Form.Item name="ten_kpi" label="Tên KPI" rules={[{ required: true, message: "Nhập tên KPI" }]}><Input placeholder="Doanh số bán hàng" /></Form.Item></Col>
+            <Col xs={24} md={12}><Form.Item name="don_vi_tinh" label="Đơn vị tính"><Input placeholder="VD: %, đơn, triệu đồng" /></Form.Item></Col>
             <Col xs={24} md={12}>
-              <Form.Item name="id_nhom_chuc_danh" label="Mã nhóm chức danh" rules={[{ required: true, message: "Nhập mã nhóm" }]}>
-                <Input placeholder="NCD_MOI" maxLength={10} />
+              <Form.Item name="trang_thai" label="Trạng thái">
+                <Select options={[{ value: "AP_DUNG", label: "Áp dụng" }, { value: "NGUNG_AP_DUNG", label: "Ngừng áp dụng" }]} />
               </Form.Item>
             </Col>
-            <Col xs={24} md={12}>
-              <Form.Item name="ten_nhom" label="Tên nhóm chức danh" rules={[{ required: true, message: "Nhập tên nhóm" }]}>
-                <Input placeholder="Nhóm chức danh mới" />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={12}>
-              <Form.Item name="luong_p3_toi_da" label="Lương P3 tối đa" rules={[{ required: true, message: "Nhập lương P3" }]}>
-                <InputNumber min={0} style={{ width: "100%" }} formatter={(v) => `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ",")} />
-              </Form.Item>
-            </Col>
-            <Col span={24}>
-              <Form.Item name="mo_ta" label="Mô tả">
-                <Input.TextArea rows={3} />
-              </Form.Item>
-            </Col>
+            <Col span={24}><Form.Item name="mo_ta" label="Mô tả"><Input.TextArea rows={3} /></Form.Item></Col>
           </Row>
         </Form>
       </FormModalLayout>

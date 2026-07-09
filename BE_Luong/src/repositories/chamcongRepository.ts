@@ -1,5 +1,24 @@
 import { prisma } from "../config/prisma";
 
+// String-orderBy on an id column only finds the true max when every id in the table shares the
+// same zero-padded length. Legacy/demo rows with a differently-shaped id (letters, shorter
+// numbers) can sort lexicographically ahead of the real max, get parsed as NaN -> 0, and cause
+// the "next id" to collide with an id that already exists. Scanning all ids and taking the
+// largest value that actually parses as a number is immune to that.
+const maxNumericSuffix = async <T extends { findMany: (args: any) => Promise<any[]> }>(
+  model: T,
+  idField: string,
+  prefix: string,
+) => {
+  const rows = await model.findMany({ select: { [idField]: true } });
+  let max = 0;
+  for (const row of rows) {
+    const n = Number(String((row as any)[idField]).replace(new RegExp(`^${prefix}`), ""));
+    if (Number.isFinite(n) && n > max) max = n;
+  }
+  return max;
+};
+
 const nhanSuHienTaiInclude = {
   quyet_dinh_nhan_su: {
     where: { trang_thai: "HIEU_LUC" },
@@ -85,6 +104,31 @@ const createKyCong = (data: any) =>
 
 const updateKyCong = (id_ky_cong: string, data: any) =>
   prisma.ky_cong.update({ where: { id_ky_cong }, data, include: kyCongInclude });
+
+/**
+ * Tao moi (hoac kich hoat lai ky_cong dang CHUA_MO) + gan cac don_ot chua thuoc ky nao
+ * vao ky moi trong MOT transaction — tranh ky_cong duoc tao/kich hoat nhung don_ot
+ * lien quan khong duoc gan neu buoc sau that bai.
+ */
+const createOrActivateKyCongWithOt = (params: {
+  id_ky_cong: string;
+  isActivation: boolean;
+  kyCongData: any;
+  otRangeFrom: Date;
+  otRangeTo: Date;
+}) =>
+  prisma.$transaction(async (tx) => {
+    const kyCong = params.isActivation
+      ? await tx.ky_cong.update({ where: { id_ky_cong: params.id_ky_cong }, data: params.kyCongData, include: kyCongInclude })
+      : await tx.ky_cong.create({ data: params.kyCongData, include: kyCongInclude });
+
+    await tx.don_ot.updateMany({
+      where: { id_ky_cong: null, ngay: { gte: params.otRangeFrom, lt: params.otRangeTo } },
+      data: { id_ky_cong: kyCong.id_ky_cong },
+    });
+
+    return kyCong;
+  });
 
 const getNhanVienDangLam = () =>
   prisma.nhan_vien.findMany({
@@ -210,6 +254,17 @@ const getHolidays = (filters: any = {}) =>
     orderBy: { ngay: "asc" },
   });
 
+/** Cac cau_hinh_ot dang hieu luc tai 1 thoi diem — dung de lay he so tung loai OT + khung gio ban dem. */
+const getActiveCauHinhOt = (date: Date) =>
+  prisma.cau_hinh_ot.findMany({
+    where: {
+      trang_thai: "AP_DUNG",
+      ngay_ap_dung: { lte: date },
+      OR: [{ ngay_ket_thuc: null }, { ngay_ket_thuc: { gte: date } }],
+    },
+    orderBy: { ngay_ap_dung: "desc" },
+  });
+
 const getSpecialRegimes = (filters: any = {}) =>
   prisma.nv_doi_tuong.findMany({
     where: {
@@ -228,7 +283,15 @@ const getSpecialRegimes = (filters: any = {}) =>
 
 const countLogs = () => prisma.log_cham_cong.count();
 
+// count()-based IDs collide once any rows are deleted (e.g. by a demo reset script): the
+// counter shrinks below the highest number already used elsewhere in the table, and the next
+// "new" id lands on a row that still exists. Deriving the next id from the current MAX instead
+// of the row COUNT is immune to gaps left by deletions.
+const getMaxLogSeq = () => maxNumericSuffix(prisma.log_cham_cong, "id_log_cham_cong", "LCC");
+
 const createLog = (data: any) => prisma.log_cham_cong.create({ data });
+
+const createLogsMany = (rows: any[]) => prisma.log_cham_cong.createMany({ data: rows });
 
 const getLogById = (id_log_cham_cong: string) =>
   prisma.log_cham_cong.findUnique({ where: { id_log_cham_cong } });
@@ -276,6 +339,43 @@ const createLichSuDieuChinhCong = (data: any) =>
     },
   });
 
+/**
+ * Gop dieu chinh ngay_cong + (tuy chon) cap nhat don_bo_sung_cong lien quan + ghi
+ * lich_su_dieu_chinh_cong + reset xac nhan bang_cong_thang thanh MOT transaction —
+ * tranh mat dong bo neu mot buoc that bai giua chung (truoc day la 4 lenh ghi rieng le).
+ */
+const adjustNgayCongWithHistory = (params: {
+  id_ngay_cong: string;
+  ngayCongData: any;
+  donBoSungCongUpdate?: { id: string; data: any } | null;
+  lichSuData: any;
+  bangCongFilter: any;
+  bangCongResetData: any;
+}) =>
+  prisma.$transaction(async (tx) => {
+    const updated = await tx.ngay_cong.update({
+      where: { id_ngay_cong: params.id_ngay_cong },
+      data: params.ngayCongData,
+      include: ngayCongInclude,
+    });
+
+    if (params.donBoSungCongUpdate) {
+      await tx.don_bo_sung_cong.update({
+        where: { id_don_bo_sung_cong: params.donBoSungCongUpdate.id },
+        data: params.donBoSungCongUpdate.data,
+      });
+    }
+
+    await tx.lich_su_dieu_chinh_cong.create({ data: params.lichSuData });
+
+    await tx.bang_cong_thang.updateMany({
+      where: params.bangCongFilter,
+      data: params.bangCongResetData,
+    });
+
+    return updated;
+  });
+
 const getLichSuDieuChinhCong = (filters: any = {}) =>
   prisma.lich_su_dieu_chinh_cong.findMany({
     where: {
@@ -290,6 +390,9 @@ const getLichSuDieuChinhCong = (filters: any = {}) =>
     },
     orderBy: { thoi_gian_dieu_chinh: "desc" },
   });
+
+const getMaxLichSuDieuChinhCongSeq = () =>
+  maxNumericSuffix(prisma.lich_su_dieu_chinh_cong, "id_lich_su", "LSCC");
 
 const upsertNgayCongMany = (rows: any[]) =>
   prisma.$transaction(
@@ -326,8 +429,25 @@ const getDonBoSungCong = (filters: any = {}) =>
 
 const countDonBoSungCong = () => prisma.don_bo_sung_cong.count();
 
+const getMaxDonBoSungCongSeq = () =>
+  maxNumericSuffix(prisma.don_bo_sung_cong, "id_don_bo_sung_cong", "BSC");
+
 const createDonBoSungCong = (data: any) =>
   prisma.don_bo_sung_cong.create({ data, include: donBoSungCongInclude });
+
+/** Tao don bo sung cong + reset trang thai xac nhan bang_cong_thang trong 1 transaction. */
+const createNgoaiLeWithReset = (params: { donBoSungCongData: any; bangCongFilter: any; bangCongResetData: any }) =>
+  prisma.$transaction(async (tx) => {
+    const created = await tx.don_bo_sung_cong.create({
+      data: params.donBoSungCongData,
+      include: donBoSungCongInclude,
+    });
+    await tx.bang_cong_thang.updateMany({
+      where: params.bangCongFilter,
+      data: params.bangCongResetData,
+    });
+    return created;
+  });
 
 const updateDonBoSungCong = (id_don_bo_sung_cong: string, data: any) =>
   prisma.don_bo_sung_cong.update({
@@ -357,6 +477,8 @@ const getDonOt = (filters: any = {}) =>
   });
 
 const countDonOt = () => prisma.don_ot.count();
+
+const getMaxDonOtSeq = () => maxNumericSuffix(prisma.don_ot, "id_don_ot", "DOT");
 
 const createDonOt = (data: any) => prisma.don_ot.create({ data, include: donOtInclude });
 
@@ -426,6 +548,36 @@ const updateBangCongThang = (id_bang_cong_thang: string, data: any) =>
 
 const updateBangCongThangMany = (where: any, data: any) =>
   prisma.bang_cong_thang.updateMany({ where, data });
+
+/**
+ * Chot ky cong: reset xac nhan nhan vien + xac nhan truong phong con "CHO_XAC_NHAN"
+ * ve "KHONG_XAC_NHAN_DUNG_HAN" va chuyen ky_cong sang CLOSED trong MOT transaction —
+ * tranh truong hop ky_cong da CLOSED nhung bang_cong_thang chua duoc reset dung (hoac nguoc lai)
+ * neu mot buoc giua chung that bai.
+ */
+const lockKyCongTransactional = (params: {
+  id_ky_cong: string;
+  kyCongUpdateData: any;
+}) =>
+  prisma.$transaction(async (tx) => {
+    await tx.bang_cong_thang.updateMany({
+      where: { id_ky_cong: params.id_ky_cong, xac_nhan_nhan_vien: "CHO_XAC_NHAN" },
+      data: { xac_nhan_nhan_vien: "KHONG_XAC_NHAN_DUNG_HAN", ngay_xac_nhan_nhan_vien: null },
+    });
+    await tx.bang_cong_thang.updateMany({
+      where: { id_ky_cong: params.id_ky_cong, xac_nhan_truong_phong: "CHO_TRUONG_PHONG_XAC_NHAN" },
+      data: {
+        xac_nhan_truong_phong: "KHONG_XAC_NHAN_DUNG_HAN",
+        cccd_truong_phong_xac_nhan: null,
+        ngay_xac_nhan_truong_phong: null,
+      },
+    });
+    return tx.ky_cong.update({
+      where: { id_ky_cong: params.id_ky_cong },
+      data: params.kyCongUpdateData,
+      include: kyCongInclude,
+    });
+  });
 
 const monthRangeFromPeriod = (id_ky_cong: string) => {
   const [nam, thang] = id_ky_cong.split("-").map(Number);
@@ -501,6 +653,8 @@ export const chamcongRepository = {
   countKyCong,
   createKyCong,
   updateKyCong,
+  createOrActivateKyCongWithOt,
+  lockKyCongTransactional,
   getNhanVienDangLam,
   getNhanVien,
   getNhanVienWithAccount,
@@ -513,22 +667,30 @@ export const chamcongRepository = {
   getPhanCaHieuLuc,
   getLogs,
   getHolidays,
+  getActiveCauHinhOt,
   getSpecialRegimes,
   countLogs,
+  getMaxLogSeq,
   createLog,
+  createLogsMany,
   getLogById,
   getNgayCong,
   getNgayCongById,
   updateNgayCong,
   createLichSuDieuChinhCong,
+  adjustNgayCongWithHistory,
   getLichSuDieuChinhCong,
+  getMaxLichSuDieuChinhCongSeq,
   upsertNgayCongMany,
   getDonBoSungCong,
   countDonBoSungCong,
+  getMaxDonBoSungCongSeq,
   createDonBoSungCong,
+  createNgoaiLeWithReset,
   updateDonBoSungCong,
   getDonOt,
   countDonOt,
+  getMaxDonOtSeq,
   createDonOt,
   updateDonOt,
   attachDonOtToPeriod,

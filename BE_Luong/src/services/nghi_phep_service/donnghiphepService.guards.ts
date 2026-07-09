@@ -48,8 +48,12 @@ export const filterLeaveOptionsByEmployeeGender = (items: any[], employee: any) 
 const buildHolidaySet = (holidays: Date[]): HolidaySet =>
   new Set(holidays.map((d) => buildHolidayKey(d)));
 
-export const countLeaveDays = (from: Date, to: Date) => {
-  return dayjs(to).startOf("day").diff(dayjs(from).startOf("day"), "day") + 1;
+/** buoiNghi: "SANG" | "CHIEU" => 0.5 ngay, chi ap dung khi from/to cung 1 ngay. */
+export const countLeaveDays = (from: Date, to: Date, buoiNghi?: string | null) => {
+  const days = dayjs(to).startOf("day").diff(dayjs(from).startOf("day"), "day") + 1;
+  const normalized = String(buoiNghi || "").toUpperCase();
+  if (days === 1 && ["SANG", "CHIEU"].includes(normalized)) return 0.5;
+  return days;
 };
 
 /**

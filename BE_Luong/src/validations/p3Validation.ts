@@ -57,39 +57,9 @@ const validateKpi = (body: any, requireId = false) => {
   }
 };
 
-const validateKhung = (body: any, requireId = false) => {
-  if (requireId) validateId("Ma khung KPI", body.id);
-  validateId("Ma phong ban", body.id_pb, 5);
-  const nam = validateNumber("Nam", body.nam, 2000, 2200);
-  const quy = validateNumber("Quy", body.quy, 1, 4);
-  if (!Number.isInteger(nam) || !Number.isInteger(quy)) {
-    throw new Error("Nam va quy phai la so nguyen");
-  }
-  if (isEmpty(body.ten_khung)) throw new Error("Ten khung KPI khong duoc de trong");
-  if (!Array.isArray(body.tieu_chi) || body.tieu_chi.length === 0) {
-    throw new Error("Danh sach KPI khong duoc de trong");
-  }
-
-  let tongTrongSo = 0;
-  const selected = new Set<string>();
-  for (const item of body.tieu_chi) {
-    validateId("Ma KPI", item.id_kpi);
-    if (selected.has(item.id_kpi)) throw new Error("Mot KPI chi duoc cau hinh mot lan");
-    selected.add(item.id_kpi);
-    const trongSo = validateNumber("Trong so", item.trong_so, 0, 100);
-    tongTrongSo += trongSo;
-  }
-  if (Math.abs(tongTrongSo - 100) > 0.001) {
-    throw new Error("Tong trong so KPI phai bang 100");
-  }
-  return { nam, quy };
-};
-
 const validateGanKpi = (body: any) => {
   validateCccd("CCCD nhan vien", body.cccd_nv);
-  if (body.cccd_truong_phong !== undefined) {
-    validateCccd("CCCD truong phong", body.cccd_truong_phong);
-  }
+  validateCccd("CCCD truong phong", body.cccd_truong_phong);
   const { thang, nam } = validateMonthYear(body);
   if (!Array.isArray(body.tieu_chi) || body.tieu_chi.length === 0) {
     throw new Error("Danh sach KPI gan cho nhan vien khong duoc de trong");
@@ -113,9 +83,7 @@ const validateGanKpi = (body: any) => {
 };
 
 const validateGanKpiBatch = (body: any) => {
-  if (body.cccd_truong_phong !== undefined) {
-    validateCccd("CCCD truong phong", body.cccd_truong_phong);
-  }
+  validateCccd("CCCD truong phong", body.cccd_truong_phong);
   const { thang, nam } = validateMonthYear(body);
   if (!Array.isArray(body.nhan_vien) || body.nhan_vien.length === 0) {
     throw new Error("Danh sach nhan vien gan KPI khong duoc de trong");
@@ -190,7 +158,6 @@ export const p3Validation = {
   validateCccd,
   validateHeSo,
   validateKpi,
-  validateKhung,
   validateGanKpi,
   validateGanKpiBatch,
   validateGanKpiBatchAction,

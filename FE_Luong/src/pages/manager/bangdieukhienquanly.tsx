@@ -1,12 +1,14 @@
-import { Alert, Avatar, Button, Card, Col, Empty, Row, Space, Statistic, Table, Tag, Typography, message } from "antd";
-import { AuditOutlined, BarChartOutlined, BellOutlined, CalendarOutlined, GiftOutlined, ReloadOutlined, TeamOutlined, UserOutlined } from "@ant-design/icons";
+import { Alert, Button, Card, Col, Empty, Row, Space, Table, Tag, Typography, message } from "antd";
+import { AuditOutlined, BarChartOutlined, BellOutlined, CalendarOutlined, GiftOutlined, ReloadOutlined, TeamOutlined, UserOutlined, WalletOutlined } from "@ant-design/icons";
 import { Link } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import { useTheme } from "../../context/giaodiencontext";
 import { ThongTinCaNhan } from "../../services/api.service";
 import { P2API } from "../../services/api.p2";
+import PageHeader from "../../components/common/PageHeader";
+import StatTile from "../../components/common/StatTile";
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 const formatMoney = (value?: number) =>
   new Intl.NumberFormat("vi-VN").format(Number(value || 0));
@@ -80,37 +82,20 @@ const ManagerDashboard = () => {
           />
         )}
 
-        <Card loading={loading} style={{ borderRadius: 20, background: colors.card, border: `1px solid ${colors.border}` }}>
-          <Row justify="space-between" align="middle" gutter={[16, 16]}>
-            <Col>
-              <Space size={14}>
-                <Avatar size={64} icon={<UserOutlined />} style={{ background: "#0f766e" }}>
-                  {personal.ho_ten?.charAt(0)}
-                </Avatar>
-                <Space direction="vertical" size={2}>
-                  <Title level={3} style={{ margin: 0, color: colors.text }}>{personal.ho_ten || "Trưởng phòng"}</Title>
-                  <Text style={{ color: colors.sub }}>
-                    {personal.chuc_vu?.ten_chuc_vu || "Trưởng phòng"} · {personal.phong_ban?.ten_pb || "Chưa có phòng ban"}
-                  </Text>
-                </Space>
-              </Space>
-            </Col>
-            <Col>
-              <Button icon={<ReloadOutlined />} onClick={fetchData}>Tải lại</Button>
-            </Col>
-          </Row>
-        </Card>
+        <PageHeader
+          isDark={isDark}
+          icon={<UserOutlined />}
+          title={personal.ho_ten || "Trưởng phòng"}
+          subtitle={`${personal.chuc_vu?.ten_chuc_vu || "Trưởng phòng"} · ${personal.phong_ban?.ten_pb || "Chưa có phòng ban"}`}
+          extra={<Button icon={<ReloadOutlined />} onClick={fetchData} loading={loading}>Tải lại</Button>}
+        />
 
         <Row gutter={[16, 16]}>
           <Col xs={24} md={6}>
-            <Card style={{ borderRadius: 18, background: colors.card, border: `1px solid ${colors.border}` }}>
-              <Statistic title="Nhân viên trong phòng" value={employees.length} prefix={<TeamOutlined />} />
-            </Card>
+            <StatTile isDark={isDark} color="#2563eb" icon={<TeamOutlined />} title="Nhân viên trong phòng" value={employees.length} />
           </Col>
           <Col xs={24} md={6}>
-            <Card style={{ borderRadius: 18, background: colors.card, border: `1px solid ${colors.border}` }}>
-              <Statistic title="Lương P1 của bạn" value={formatMoney(personal.luong_p1)} suffix="VND" />
-            </Card>
+            <StatTile isDark={isDark} color="#0d9488" icon={<WalletOutlined />} title="Lương P1 của bạn" value={personal.luong_p1} suffix=" VND" formatter={formatMoney} />
           </Col>
           <Col xs={24} md={6}>
             <Link to="/dashboard/manager/p2-evaluations">

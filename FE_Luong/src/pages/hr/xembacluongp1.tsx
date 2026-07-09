@@ -4,74 +4,61 @@ import {
   Card,
   Col,
   DatePicker,
-  Empty,
   Input,
   Modal,
   Row,
   Select,
   Space,
-  Statistic,
   Table,
   Tabs,
-  Tag,
   Typography,
   message,
 } from "antd";
-import { EyeOutlined } from "@ant-design/icons";
+import { ApartmentOutlined, CheckCircleOutlined, ClockCircleOutlined, EyeOutlined, SwapOutlined } from "@ant-design/icons";
 import { useEffect, useMemo, useState } from "react";
-import dayjs from "dayjs";
+import { useNavigate } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import dayjs, { type Dayjs } from "dayjs";
 import { useTheme } from "../../context/giaodiencontext";
 import { DanhGiaAPI } from "../../services/api.danhgia";
-import { PersonnelDecisionAPI } from "../../services/api.quyetdinhnhansu";
+import { p1Keys } from "../../services/p1/p1QueryKeys";
+import { getApiErrorMessage } from "../../utils/apiError";
+import PageHeader from "../../components/common/PageHeader";
+import StatTile from "../../components/common/StatTile";
+import StatusBadge from "../../components/common/StatusBadge";
+import EmptyState from "../../components/common/EmptyState";
+import { p1StatusColorMap, p1StatusLabelMap } from "../../components/hr/p1/p1StatusMap";
+import type { CvuDanhGiaResponse, P1ApplyResponse } from "../../types/p1";
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
-const formatMoney = (value: number) =>
+const formatMoney = (value?: number | null) =>
   new Intl.NumberFormat("vi-VN").format(Number(value || 0));
 
 const formatDate = (value?: string) => (value ? dayjs(value).format("DD/MM/YYYY") : "--");
 
-const getStatusTag = (status: string) => {
-  if (status === "AP_DUNG") return <Tag color="green">Áp dụng</Tag>;
-  if (status === "KHONG_AP_DUNG") return <Tag color="orange">Không áp dụng</Tag>;
-  return <Tag>Ngừng áp dụng</Tag>;
-};
-
-const getP1Id = (item: any) => item.id_cau_hinh_p1 || item.id_cvu_danhgia;
+const getP1Id = (item: CvuDanhGiaResponse) => item.id_cau_hinh_p1 || item.id_cvu_danhgia;
 const firstDayOfNextMonth = () => dayjs().add(1, "month").startOf("month");
-const parseStoredValue = (value: any) => {
-  if (!value) return null;
-  if (typeof value === "object") return value;
-  try {
-    return JSON.parse(value);
-  } catch {
-    return { noi_dung: String(value) };
-  }
-};
-const valueSummary = (value: any) => {
-  const data = parseStoredValue(value);
-  if (!data) return "--";
-  const parts = [
-    data.bac ? `Bậc ${data.bac}` : null,
-    data.luong ? `Lương ${formatMoney(data.luong)} VND` : null,
-    data.ten_chuc_vu ? `Chức vụ ${data.ten_chuc_vu}` : null,
-    data.id_bang_luong_cv ? `Mã bậc ${data.id_bang_luong_cv}` : null,
-  ].filter(Boolean);
-  return parts.length ? parts.join(" | ") : JSON.stringify(data);
+
+type PositionGroup = {
+  id_chuc_vu: string;
+  ten_chuc_vu: string;
+  salaryTables: CvuDanhGiaResponse[];
 };
 
 const HRXemBacLuongP1 = () => {
   const { isDark } = useTheme();
-  const [loading, setLoading] = useState(false);
-  const [items, setItems] = useState<any[]>([]);
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [messageApi, contextHolder] = message.useMessage();
+
   const [selectedPositionId, setSelectedPositionId] = useState<string>();
   const [positionQuery, setPositionQuery] = useState("");
-  const [selectedRecord, setSelectedRecord] = useState<any>(null);
+  const [selectedRecord, setSelectedRecord] = useState<CvuDanhGiaResponse | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
-  const [history, setHistory] = useState<any[]>([]);
   const [applyOpen, setApplyOpen] = useState(false);
   const [applyScope, setApplyScope] = useState<"position" | "all">("all");
-  const [applyDate, setApplyDate] = useState(firstDayOfNextMonth());
+  const [applyDate, setApplyDate] = useState<Dayjs>(firstDayOfNextMonth());
   const [applyReason, setApplyReason] = useState("HR áp dụng bảng P1 mới cho kỳ lương tiếp theo");
 
   const colors = {
@@ -80,49 +67,29 @@ const HRXemBacLuongP1 = () => {
     border: isDark ? "#334155" : "#e5e7eb",
     text: isDark ? "#f8fafc" : "#111827",
     sub: isDark ? "#94a3b8" : "#64748b",
-    soft: isDark ? "#111827" : "#f8fafc",
     active: isDark ? "#1d4ed8" : "#eff6ff",
   };
 
-  const fetchData = async () => {
-    setLoading(true);
-    try {
-      const [res, historyRes] = await Promise.all([
-        DanhGiaAPI.getDanhGiaChucVu(),
-        PersonnelDecisionAPI.getHistory(),
-      ]);
-      setItems(res.data.data || []);
-      setHistory(historyRes.data.data || []);
-    } catch (error: any) {
-      message.error(error?.response?.data?.message || "Không tải được bảng bậc P1");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const itemsQuery = useQuery({
+    queryKey: p1Keys.danhGiaChucVu(),
+    queryFn: async () => (await DanhGiaAPI.getDanhGiaChucVu()).data.data as CvuDanhGiaResponse[],
+  });
 
-  useEffect(() => {
-    fetchData();
-  }, []);
+  const items = itemsQuery.data || [];
+  const loading = itemsQuery.isLoading;
 
-  const positionGroups = useMemo(() => {
-    const map = new Map<string, any>();
+  const positionGroups = useMemo<PositionGroup[]>(() => {
+    const map = new Map<string, PositionGroup>();
     for (const item of items) {
       if (!map.has(item.id_chuc_vu)) {
-        map.set(item.id_chuc_vu, {
-          id_chuc_vu: item.id_chuc_vu,
-          ten_chuc_vu: item.ten_chuc_vu,
-          salaryTables: [],
-        });
+        map.set(item.id_chuc_vu, { id_chuc_vu: item.id_chuc_vu, ten_chuc_vu: item.ten_chuc_vu, salaryTables: [] });
       }
-      map.get(item.id_chuc_vu).salaryTables.push(item);
+      map.get(item.id_chuc_vu)!.salaryTables.push(item);
     }
-
     return Array.from(map.values()).map((group) => ({
       ...group,
       salaryTables: group.salaryTables.sort(
-        (a: any, b: any) =>
-          new Date(b.ngay_tao || b.ngay_danh_gia || 0).getTime() -
-          new Date(a.ngay_tao || a.ngay_danh_gia || 0).getTime(),
+        (a, b) => new Date(b.ngay_tao || b.ngay_danh_gia || 0).getTime() - new Date(a.ngay_tao || a.ngay_danh_gia || 0).getTime(),
       ),
     }));
   }, [items]);
@@ -136,99 +103,127 @@ const HRXemBacLuongP1 = () => {
   const filteredGroups = useMemo(() => {
     const query = positionQuery.trim().toLowerCase();
     if (!query) return positionGroups;
-    return positionGroups.filter((group) =>
-      String(group.ten_chuc_vu || "").toLowerCase().includes(query) ||
-      String(group.id_chuc_vu || "").toLowerCase().includes(query),
+    return positionGroups.filter(
+      (group) => group.ten_chuc_vu?.toLowerCase().includes(query) || group.id_chuc_vu?.toLowerCase().includes(query),
     );
   }, [positionGroups, positionQuery]);
 
-  const selectedGroup =
-    positionGroups.find((group) => group.id_chuc_vu === selectedPositionId) ||
-    positionGroups[0];
+  const selectedGroup = positionGroups.find((group) => group.id_chuc_vu === selectedPositionId) || positionGroups[0];
 
   const activeCount = items.filter((item) => item.trang_thai === "AP_DUNG").length;
   const pendingCount = items.filter((item) => item.trang_thai === "KHONG_AP_DUNG").length;
-  const pendingIds = useMemo(
-    () => items.filter((item) => item.trang_thai === "KHONG_AP_DUNG").map(getP1Id).filter(Boolean),
-    [items],
+
+  // Áp dụng ngay chỉ an toàn khi số bậc bảng chờ áp dụng bằng số bậc bảng đang áp dụng
+  // (hoặc vị trí chưa có bảng nào) — khác số bậc bắt buộc phải mapping qua wizard.
+  const bandCount = (item: CvuDanhGiaResponse) => item.bang_luong_chuc_vu?.length || 0;
+  const groupNeedsMapping = (group: PositionGroup) => {
+    const active = group.salaryTables.find((item) => item.trang_thai === "AP_DUNG");
+    const activeBandCount = active ? bandCount(active) : 0;
+    return group.salaryTables
+      .filter((item) => item.trang_thai === "KHONG_AP_DUNG")
+      .some((item) => activeBandCount > 0 && bandCount(item) !== activeBandCount);
+  };
+
+  const safePendingIds = useMemo(
+    () =>
+      positionGroups
+        .filter((group) => !groupNeedsMapping(group))
+        .flatMap((group) => group.salaryTables.filter((item) => item.trang_thai === "KHONG_AP_DUNG").map(getP1Id))
+        .filter(Boolean),
+    [positionGroups],
   );
+  const unsafeGroups = useMemo(() => positionGroups.filter((group) => groupNeedsMapping(group)), [positionGroups]);
+
+  const selectedGroupNeedsMapping = selectedGroup ? groupNeedsMapping(selectedGroup) : false;
   const selectedPendingIds = useMemo(
-    () => (selectedGroup?.salaryTables || []).filter((item: any) => item.trang_thai === "KHONG_AP_DUNG").map(getP1Id).filter(Boolean),
+    () => (selectedGroup?.salaryTables || []).filter((item) => item.trang_thai === "KHONG_AP_DUNG").map(getP1Id).filter(Boolean),
     [selectedGroup],
   );
-  const salaryHistory = useMemo(
-    () => history.filter((item) => ["AP_DUNG_P1_MOI", "NANG_BAC_LUONG", "HA_BAC_LUONG"].includes(item.loai_thay_doi)),
-    [history],
-  );
 
-  const applyDrafts = async (scope: "position" | "all") => {
-    const ids = scope === "position" ? selectedPendingIds : pendingIds;
-    if (!ids.length) {
-      message.warning("Không có bảng P1 chưa áp dụng để xử lý");
-      return;
-    }
-    setLoading(true);
-    try {
+  const applyMutation = useMutation({
+    mutationFn: async (ids: string[]) => {
       const res = await DanhGiaAPI.applyP1SalaryDraft({
         ids,
         ngay_ap_dung: applyDate.format("YYYY-MM-DD"),
         ly_do: applyReason,
       });
-      const result = res.data.data;
-      message.success(`Đã áp dụng ${result?.so_chuc_vu_ap_dung || ids.length} bảng P1 từ ${formatDate(result?.ngay_ap_dung)}`);
+      return res.data.data as P1ApplyResponse;
+    },
+    onSuccess: (result) => {
+      messageApi.success(`Đã áp dụng ${result.so_chuc_vu_ap_dung} bảng P1 từ ${formatDate(result.ngay_ap_dung)}`);
+      if (result.so_nhan_vien_bo_qua > 0) {
+        messageApi.warning(`${result.so_nhan_vien_bo_qua} nhân viên bị bỏ qua do không xác định được bậc mới tương ứng`);
+      }
       setApplyOpen(false);
-      await fetchData();
-    } catch (error: any) {
-      message.error(error?.response?.data?.message || "Không áp dụng được bảng P1 mới");
-    } finally {
-      setLoading(false);
+      queryClient.invalidateQueries({ queryKey: p1Keys.danhGiaChucVu() });
+    },
+    onError: (err) => messageApi.error(getApiErrorMessage(err, "Không áp dụng được bảng P1 mới")),
+  });
+
+  const openApply = (scope: "position" | "all") => {
+    const ids = scope === "position" ? selectedPendingIds : safePendingIds;
+    if (!ids.length) {
+      messageApi.warning("Không có bảng P1 chưa áp dụng nào có thể áp dụng ngay (số bậc không đổi)");
+      return;
     }
+    setApplyScope(scope);
+    setApplyDate(firstDayOfNextMonth());
+    setApplyOpen(true);
+  };
+
+  const goToMappingWizard = (idChucVu: string) => {
+    navigate(`/dashboard/hr/position-salary-bands?id_chuc_vu=${idChucVu}`);
   };
 
   return (
     <div style={{ minHeight: "100vh", background: colors.page, padding: 24 }}>
+      {contextHolder}
       <Space direction="vertical" size={18} style={{ width: "100%" }}>
-        <Card style={{ borderRadius: 8, border: `1px solid ${colors.border}`, background: colors.card }}>
-          <Row gutter={[16, 16]} justify="space-between" align="middle">
-            <Col>
-              <Title level={3} style={{ margin: 0, color: colors.text }}>Xem bảng bậc vị trí P1</Title>
-              <Text style={{ color: colors.sub }}>
-                Chọn chức vụ để xem bảng P1 đang áp dụng, bảng chưa áp dụng và chi tiết từng bậc lương.
-              </Text>
-            </Col>
-            <Col>
-              <Button
-                type="primary"
-                danger
-                disabled={!pendingIds.length}
-                onClick={() => {
-                  setApplyScope("all");
-                  setApplyDate(firstDayOfNextMonth());
-                  setApplyOpen(true);
-                }}
-              >
-                Áp dụng bảng P1 mới
-              </Button>
-            </Col>
-          </Row>
-        </Card>
+        <PageHeader
+          isDark={isDark}
+          icon={<ApartmentOutlined />}
+          title="Xem bảng bậc vị trí P1"
+          subtitle="Chọn chức vụ để xem bảng P1 đang áp dụng, bảng chưa áp dụng và chi tiết từng bậc lương."
+          extra={
+            <Button type="primary" danger disabled={!safePendingIds.length} onClick={() => openApply("all")}>
+              Áp dụng bảng P1 mới
+            </Button>
+          }
+        />
 
         <Alert
           type="info"
           showIcon
-          message="Điều chỉnh mức lương bậc/chức danh được xử lý tại thang bảng lương P1"
-          description="Khi áp dụng bảng P1 mới, hệ thống dùng cho kỳ lương tháng tiếp theo, tạo lịch sử lương/P1 và không cần tạo quyết định nhân sự riêng nếu nhân viên không đổi bậc."
+          message="Chỉ áp dụng ngay khi số bậc không đổi"
+          description="Nếu bảng chờ áp dụng có số bậc khác bảng đang áp dụng, hệ thống yêu cầu mapping bậc cũ sang bậc mới tại màn hình Nhập bậc lương vị trí trước khi áp dụng."
         />
 
+        {unsafeGroups.length > 0 && (
+          <Alert
+            type="warning"
+            showIcon
+            message={`${unsafeGroups.length} chức vụ cần mapping bậc trước khi áp dụng`}
+            description={
+              <Space wrap>
+                {unsafeGroups.map((group) => (
+                  <Button key={group.id_chuc_vu} size="small" icon={<SwapOutlined />} onClick={() => goToMappingWizard(group.id_chuc_vu)}>
+                    {group.ten_chuc_vu}
+                  </Button>
+                ))}
+              </Space>
+            }
+          />
+        )}
+
         <Row gutter={[16, 16]}>
-          <Col xs={24} md={8}><Card style={{ borderRadius: 8, background: colors.card }}><Statistic title="Chức vụ có bảng P1" value={positionGroups.length} /></Card></Col>
-          <Col xs={24} md={8}><Card style={{ borderRadius: 8, background: colors.card }}><Statistic title="Bảng đang áp dụng" value={activeCount} /></Card></Col>
-          <Col xs={24} md={8}><Card style={{ borderRadius: 8, background: colors.card }}><Statistic title="Bảng chưa áp dụng" value={pendingCount} /></Card></Col>
+          <Col xs={24} md={8}><StatTile isDark={isDark} color="#2563eb" icon={<ApartmentOutlined />} title="Chức vụ có bảng P1" value={positionGroups.length} /></Col>
+          <Col xs={24} md={8}><StatTile isDark={isDark} color="#16a34a" icon={<CheckCircleOutlined />} title="Bảng đang áp dụng" value={activeCount} /></Col>
+          <Col xs={24} md={8}><StatTile isDark={isDark} color="#d97706" icon={<ClockCircleOutlined />} title="Bảng chưa áp dụng" value={pendingCount} /></Col>
         </Row>
 
         {positionGroups.length === 0 && !loading ? (
-          <Card style={{ borderRadius: 8, background: colors.card }}>
-            <Empty description="Chưa có bảng bậc lương P1" />
+          <Card style={{ borderRadius: 18, background: colors.card }}>
+            <EmptyState message="Chưa có bảng bậc lương P1" />
           </Card>
         ) : (
           <Row gutter={[16, 16]} align="top">
@@ -236,7 +231,7 @@ const HRXemBacLuongP1 = () => {
               <Card
                 title="Chức vụ"
                 loading={loading}
-                style={{ borderRadius: 8, border: `1px solid ${colors.border}`, background: colors.card }}
+                style={{ borderRadius: 18, border: `1px solid ${colors.border}`, background: colors.card }}
               >
                 <Space direction="vertical" size={12} style={{ width: "100%" }}>
                   <Select
@@ -250,9 +245,7 @@ const HRXemBacLuongP1 = () => {
                       value: group.id_chuc_vu,
                       label: `${group.ten_chuc_vu} (${group.id_chuc_vu})`,
                     }))}
-                    filterOption={(input, option) =>
-                      String(option?.label || "").toLowerCase().includes(input.toLowerCase())
-                    }
+                    filterOption={(input, option) => String(option?.label || "").toLowerCase().includes(input.toLowerCase())}
                   />
                   <Input.Search
                     allowClear
@@ -263,7 +256,7 @@ const HRXemBacLuongP1 = () => {
                   <Space direction="vertical" size={8} style={{ width: "100%", maxHeight: 520, overflowY: "auto" }}>
                     {filteredGroups.map((group) => {
                       const isSelected = group.id_chuc_vu === selectedGroup?.id_chuc_vu;
-                      const activeTables = group.salaryTables.filter((item: any) => item.trang_thai === "AP_DUNG").length;
+                      const activeTables = group.salaryTables.filter((item) => item.trang_thai === "AP_DUNG").length;
                       return (
                         <button
                           key={group.id_chuc_vu}
@@ -275,15 +268,15 @@ const HRXemBacLuongP1 = () => {
                             border: `1px solid ${isSelected ? "#2563eb" : colors.border}`,
                             borderRadius: 8,
                             padding: 12,
-                            background: isSelected ? colors.active : colors.soft,
+                            background: isSelected ? colors.active : colors.page,
                             color: colors.text,
                             cursor: "pointer",
                           }}
                         >
                           <Text strong style={{ color: colors.text }}>{group.ten_chuc_vu}</Text>
                           <div style={{ marginTop: 8 }}>
-                            <Tag>{group.salaryTables.length} bảng</Tag>
-                            <Tag color="green">{activeTables} áp dụng</Tag>
+                            <StatusBadge value="AP_DUNG" labelMap={{ AP_DUNG: `${group.salaryTables.length} bảng` }} colorMap={{ AP_DUNG: "default" }} />
+                            <StatusBadge value="AP_DUNG" labelMap={{ AP_DUNG: `${activeTables} áp dụng` }} colorMap={p1StatusColorMap} />
                           </div>
                         </button>
                       );
@@ -297,18 +290,17 @@ const HRXemBacLuongP1 = () => {
               <Card
                 title={selectedGroup?.ten_chuc_vu || "Bảng bậc P1"}
                 loading={loading}
-                style={{ borderRadius: 8, border: `1px solid ${colors.border}`, background: colors.card }}
+                style={{ borderRadius: 18, border: `1px solid ${colors.border}`, background: colors.card }}
                 extra={
-                  <Button
-                    disabled={!selectedPendingIds.length}
-                    onClick={() => {
-                      setApplyScope("position");
-                      setApplyDate(firstDayOfNextMonth());
-                      setApplyOpen(true);
-                    }}
-                  >
-                    Áp dụng chức vụ này
-                  </Button>
+                  selectedGroupNeedsMapping ? (
+                    <Button icon={<SwapOutlined />} onClick={() => selectedGroup && goToMappingWizard(selectedGroup.id_chuc_vu)}>
+                      Mapping & áp dụng
+                    </Button>
+                  ) : (
+                    <Button disabled={!selectedPendingIds.length} onClick={() => openApply("position")}>
+                      Áp dụng chức vụ này
+                    </Button>
+                  )
                 }
               >
                 <Tabs
@@ -321,15 +313,20 @@ const HRXemBacLuongP1 = () => {
                           rowKey={(record) => getP1Id(record)}
                           dataSource={selectedGroup?.salaryTables || []}
                           pagination={{ pageSize: 8 }}
+                          locale={{ emptyText: <EmptyState message="Chưa có bảng bậc P1 cho chức vụ này" /> }}
                           columns={[
-                            { title: "Mã bảng P1", render: (_: any, record: any) => getP1Id(record) },
-                            { title: "Ngày tạo", dataIndex: "ngay_tao", render: (value, record: any) => formatDate(value || record.ngay_danh_gia) },
-                            { title: "Lương mức giữa", dataIndex: "luong_muc_giua", align: "right", render: (value, record: any) => `${formatMoney(value ?? record.luong_chuan)} VND` },
-                            { title: "Số bậc", render: (_: any, record: any) => record.bang_luong_chuc_vu?.length || 0 },
-                            { title: "Trạng thái", dataIndex: "trang_thai", render: getStatusTag },
+                            { title: "Mã bảng P1", render: (_: unknown, record: CvuDanhGiaResponse) => getP1Id(record) },
+                            { title: "Ngày tạo", dataIndex: "ngay_tao", render: (value, record: CvuDanhGiaResponse) => formatDate(value || record.ngay_danh_gia) },
+                            { title: "Lương mức giữa", dataIndex: "luong_muc_giua", align: "right", render: (value, record: CvuDanhGiaResponse) => `${formatMoney(value ?? record.luong_chuan)} VND` },
+                            { title: "Số bậc", render: (_: unknown, record: CvuDanhGiaResponse) => record.bang_luong_chuc_vu?.length || 0 },
+                            {
+                              title: "Trạng thái",
+                              dataIndex: "trang_thai",
+                              render: (value: string) => <StatusBadge value={value} labelMap={p1StatusLabelMap} colorMap={p1StatusColorMap} />,
+                            },
                             {
                               title: "Chi tiết",
-                              render: (_: any, record: any) => (
+                              render: (_: unknown, record: CvuDanhGiaResponse) => (
                                 <Button
                                   icon={<EyeOutlined />}
                                   onClick={() => {
@@ -344,7 +341,7 @@ const HRXemBacLuongP1 = () => {
                           ]}
                         />
                       ),
-                    }
+                    },
                   ]}
                 />
               </Card>
@@ -353,13 +350,7 @@ const HRXemBacLuongP1 = () => {
         )}
       </Space>
 
-      <Modal
-        title="Chi tiết bậc lương P1"
-        open={detailOpen}
-        onCancel={() => setDetailOpen(false)}
-        footer={null}
-        width={860}
-      >
+      <Modal title="Chi tiết bậc lương P1" open={detailOpen} onCancel={() => setDetailOpen(false)} footer={null} width={860}>
         {selectedRecord && (
           <Space direction="vertical" style={{ width: "100%" }} size={12}>
             <Alert
@@ -374,10 +365,14 @@ const HRXemBacLuongP1 = () => {
               dataSource={selectedRecord.bang_luong_chuc_vu || []}
               columns={[
                 { title: "Bậc", dataIndex: "bac" },
-                { title: "Tỷ lệ", dataIndex: "ty_le", render: (value) => `${value}%` },
-                { title: "Lương", dataIndex: "luong", align: "right", render: (value) => `${formatMoney(value)} VND` },
+                { title: "Tỷ lệ", dataIndex: "ty_le", render: (value: number) => `${value}%` },
+                { title: "Lương", dataIndex: "luong", align: "right", render: (value: number) => `${formatMoney(value)} VND` },
                 { title: "Ngày áp dụng", dataIndex: "ngay_ap_dung", render: formatDate },
-                { title: "Trạng thái", dataIndex: "trang_thai", render: getStatusTag },
+                {
+                  title: "Trạng thái",
+                  dataIndex: "trang_thai",
+                  render: (value: string) => <StatusBadge value={value} labelMap={p1StatusLabelMap} colorMap={p1StatusColorMap} />,
+                },
               ]}
             />
           </Space>
@@ -389,33 +384,23 @@ const HRXemBacLuongP1 = () => {
         open={applyOpen}
         onCancel={() => setApplyOpen(false)}
         okText="Áp dụng"
-        onOk={() => applyDrafts(applyScope)}
-        confirmLoading={loading}
+        onOk={() => applyMutation.mutate(applyScope === "position" ? selectedPendingIds : safePendingIds)}
+        confirmLoading={applyMutation.isPending}
       >
         <Space direction="vertical" style={{ width: "100%" }} size={12}>
           <Alert
             type="warning"
             showIcon
-            message={`${applyScope === "position" ? selectedPendingIds.length : pendingIds.length} bảng P1 chưa áp dụng sẽ được xử lý`}
+            message={`${applyScope === "position" ? selectedPendingIds.length : safePendingIds.length} bảng P1 chưa áp dụng sẽ được xử lý`}
             description="Hệ thống áp dụng từ ngày hiệu lực, chuyển bảng cũ sang ngừng áp dụng, tạo lịch sử lương/P1 và dùng cho kỳ lương tiếp theo."
           />
           <div>
             <Text strong>Ngày hiệu lực</Text>
-            <DatePicker
-              style={{ width: "100%", marginTop: 6 }}
-              value={applyDate}
-              format="DD/MM/YYYY"
-              onChange={(value) => setApplyDate(value || firstDayOfNextMonth())}
-            />
+            <DatePicker style={{ width: "100%", marginTop: 6 }} value={applyDate} format="DD/MM/YYYY" onChange={(value) => setApplyDate(value || firstDayOfNextMonth())} />
           </div>
           <div>
             <Text strong>Lý do</Text>
-            <Input.TextArea
-              rows={3}
-              style={{ marginTop: 6 }}
-              value={applyReason}
-              onChange={(event) => setApplyReason(event.target.value)}
-            />
+            <Input.TextArea rows={3} style={{ marginTop: 6 }} value={applyReason} onChange={(event) => setApplyReason(event.target.value)} />
           </div>
         </Space>
       </Modal>

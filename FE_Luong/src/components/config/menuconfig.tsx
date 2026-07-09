@@ -1,490 +1,182 @@
 import HomeIcon from "@mui/icons-material/Home";
 import PeopleIcon from "@mui/icons-material/People";
-import AutoGraphIcon from "@mui/icons-material/AutoGraph";;
+import ApartmentIcon from "@mui/icons-material/Apartment";
+import ClusterIcon from "@mui/icons-material/AccountTree";
+import AutoGraphIcon from "@mui/icons-material/AutoGraph";
+import AssessmentIcon from "@mui/icons-material/Assessment";
 import RequestQuoteIcon from "@mui/icons-material/RequestQuote";
 import PaidIcon from "@mui/icons-material/Paid";
-import {
-  HomeOutlined,
-  TeamOutlined,
-  CalendarOutlined,
-  SafetyCertificateOutlined,
-  AuditOutlined,
-  BarChartOutlined,
-  DollarCircleOutlined,
-} from "@ant-design/icons";
-import {
-  ApartmentOutlined,
-  SolutionOutlined,
-  ScheduleOutlined,
-  ClusterOutlined,
-} from "@ant-design/icons";
-
 import EventAvailableIcon from "@mui/icons-material/EventAvailable";
+import BeachAccessIcon from "@mui/icons-material/BeachAccess";
+import AccessTimeIcon from "@mui/icons-material/AccessTime";
 import FactCheckIcon from "@mui/icons-material/FactCheck";
 
+// Menu được nhóm theo nghiệp vụ (không theo module kỹ thuật) để đúng thứ tự
+// thao tác thực tế: Nhân sự -> Lương (P1) -> Đánh giá (P2) -> KPI (P3) ->
+// Chấm công -> Nghỉ phép -> OT -> Bảng lương -> Báo cáo.
 export const MenuConfig: Record<string, any[]> = {
   hr: [
     {
       text: "Trang chủ",
-      icon: HomeOutlined,
+      icon: HomeIcon,
       path: "/dashboard/hr",
     },
     {
-      text: "Quản trị nhân sự",
-      icon: TeamOutlined,
-
-      children: [
-        {
-          text: "Hồ sơ nhân viên",
-          path: "/dashboard/hr/employees",
-        },
-
-        {
-          text: "Quản lý phòng ban",
-          path: "/dashboard/hr/departments",
-        },
-
-        {
-          text: "Chức vụ và cấp bậc",
-          path: "/dashboard/hr/levels",
-        },
-        {
-          text: "Quyết định nhân sự",
-          path: "/dashboard/hr/personnel-decisions",
-        },
-      ],
-    },
-    {
-      text: "Chấm công & nghỉ phép",
-      icon: CalendarOutlined,
-
-      children: [
-        {
-          text: "Cấu hình chấm công",
-          path: "/dashboard/hr/attendance-config",
-        },
-        {
-          text: "Bảng công tháng",
-          path: "/dashboard/hr/attendances",
-        },
-        {
-          text: "Đơn từ giải trình chấm công",
-          path: "/dashboard/hr/attendance-amendments",
-        },
-        {
-          text: "Tăng ca (OT)",
-          path: "/dashboard/hr/ot",
-        },
-        {
-          text: "Ngày nghỉ lễ",
-          path: "/dashboard/hr/holidays",
-        },
-        {
-          text: "Quản lý nghỉ phép",
-          path: "/dashboard/hr/leave",
-        },
-      ],
-    },
-    {
-      text: "Đánh giá lương vị trí (P1)",
-      icon: SafetyCertificateOutlined,
-
-      children: [
-        {
-          text: "Nhập bậc lương vị trí",
-          path: "/dashboard/hr/position-salary-bands",
-        },
-        {
-          text: "Xem bảng bậc vị trí",
-          path: "/dashboard/hr/position-salary-band-view",
-        },
-      ],
-    },
-    {
-      text: "Quản trị năng lực (P2)",
-      icon: AuditOutlined,
-
-      children: [
-        {
-          text: "Kỳ đánh giá P2",
-          path: "/dashboard/hr/p2-periods",
-        },
-      ],
-    },
-    {
-      text: "Quản trị hiệu suất (P3)",
-      icon: BarChartOutlined,
-
-      children: [
-        {
-          text: "KPI P3 phòng ban",
-          path: "/dashboard/hr/p3-kpi",
-        },
-      ],
-    },
-    {
-      text: "Quản trị đãi ngộ & lương ",
-      icon: DollarCircleOutlined,
-
-      children: [
-        {
-          text: "Phụ cấp / trợ cấp",
-          path: "/dashboard/hr/allowances",
-        },
-        {
-          text: "Khấu trừ",
-          path: "/dashboard/hr/deductions",
-        },
-        {
-          text: "Thưởng",
-          path: "/dashboard/hr/bonuses",
-        },
-        {
-          text: "Phạt",
-          path: "/dashboard/hr/punishments",
-        },
-        {
-          text: "Xét đề xuất thưởng/phạt",
-          path: "/dashboard/hr/reward-penalty-proposals",
-        },
-        {
-          text: "Tổng hợp thu nhập",
-          path: "/dashboard/hr/income-summary",
-        },
-        {
-          text: "Bảng lương",
-          path: "/dashboard/hr/salary",
-        },
-      ],
-    },
-    // {
-    //   text: "Đánh giá",
-    //   icon: PsychologyIcon,
-
-    //   children: [
-    //     {
-    //       text: "KPI",
-    //       path: "/dashboard/hr/kpi",
-    //     },
-
-    //     {
-    //       text: "Năng lực",
-    //       path: "/dashboard/hr/competencies",
-    //     },
-    //     {
-    //       text: "Khung KPI P3",
-    //       path: "/dashboard/hr/p3-kpi",
-    //     },
-    //     {
-    //       text: "Xếp loại",
-    //       path: "/dashboard/hr/ratings",
-    //     },
-    //   ],
-    // },
-  ],
-
-  "nhân viên": [
-    {
-      text: "Trang chủ",
-      icon: HomeIcon,
-      path: "/dashboard/emp",
-    },
-    {
-      text: "Cá nhân",
+      text: "Quản lý nhân sự",
       icon: PeopleIcon,
       children: [
-        {
-          text: "Thông tin cá nhân",
-          path: "/dashboard/emp/profile",
-        },
-        {
-          text: "Phiếu lương",
-          path: "/dashboard/emp/payslips",
-        },
-        {
-          text: "Bảng kê thu nhập",
-          path: "/dashboard/emp/income-summary",
-        },
-        {
-          text: "KPI P3 của tôi",
-          path: "/dashboard/emp/p3-kpi",
-        },
+        { text: "Hồ sơ nhân viên", path: "/dashboard/hr/employees" },
+        { text: "Phòng ban", path: "/dashboard/hr/departments" },
+        { text: "Chức vụ và cấp bậc", path: "/dashboard/hr/levels" },
+        { text: "Quyết định nhân sự", path: "/dashboard/hr/personnel-decisions" },
       ],
     },
     {
-      text: "Chấm công & nghỉ phép",
-      icon: EventAvailableIcon,
+      text: "Quản lý lương vị trí (P1)",
+      icon: ClusterIcon,
       children: [
-        {
-          text: "Bảng chấm công",
-          path: "/dashboard/emp/attendances",
-        },
-        {
-          text: "Đơn OT / Bổ sung công",
-          path: "/dashboard/emp/attendance-requests",
-        },
-        {
-          text: "Nghỉ phép",
-          path: "/dashboard/emp/leave",
-        },
+        { text: "Nhập bậc lương vị trí", path: "/dashboard/hr/position-salary-bands" },
+        { text: "Xem bảng bậc vị trí", path: "/dashboard/hr/position-salary-band-view" },
+      ],
+    },
+    {
+      text: "Quản lý đánh giá (P2)",
+      icon: AutoGraphIcon,
+      children: [
+        { text: "Kỳ đánh giá", path: "/dashboard/hr/evaluation/periods" },
+        { text: "Mẫu đánh giá", path: "/dashboard/hr/evaluation/templates" },
+        { text: "Phiếu đánh giá", path: "/dashboard/hr/evaluation/forms" },
+      ],
+    },
+    {
+      text: "Quản lý KPI (P3)",
+      icon: AssessmentIcon,
+      children: [
+        { text: "Quản lý KPI", path: "/dashboard/hr/p3-kpi-manage" },
+        { text: "Kết quả KPI", path: "/dashboard/hr/p3-kpi" },
+      ],
+    },
+    {
+      text: "Quản lý chấm công",
+      icon: AccessTimeIcon,
+      children: [
+        { text: "Cấu hình chấm công", path: "/dashboard/hr/attendance-config" },
+        { text: "Bảng chấm công", path: "/dashboard/hr/attendances" },
+      ],
+    },
+    {
+      text: "Quản lý nghỉ phép",
+      icon: BeachAccessIcon,
+      children: [
+        { text: "Đơn nghỉ phép", path: "/dashboard/hr/leave-management" },
+        { text: "Ngày nghỉ lễ", path: "/dashboard/hr/holidays" },
+      ],
+    },
+    {
+      text: "Quản lý OT",
+      icon: EventAvailableIcon,
+      children: [{ text: "Đơn OT", path: "/dashboard/hr/ot" }],
+    },
+    {
+      text: "Quản lý bảng lương",
+      icon: RequestQuoteIcon,
+      children: [
+        { text: "Bảng lương", path: "/dashboard/hr/payroll-management" },
+        { text: "Bảng kê thu nhập", path: "/dashboard/hr/income-summary" },
+        { text: "Phụ cấp / trợ cấp", path: "/dashboard/hr/allowances" },
+        { text: "Khấu trừ", path: "/dashboard/hr/deductions" },
+        { text: "Thưởng", path: "/dashboard/hr/bonuses" },
+        { text: "Phạt", path: "/dashboard/hr/punishments" },
+        { text: "Xét đề xuất thưởng/phạt", path: "/dashboard/hr/reward-penalty-proposals" },
       ],
     },
   ],
 
   emp: [
-    {
-      text: "Trang chủ",
-      icon: HomeIcon,
-      path: "/dashboard/emp",
-    },
+    { text: "Trang chủ", icon: HomeIcon, path: "/dashboard/emp" },
     {
       text: "Cá nhân",
       icon: PeopleIcon,
-      children: [
-        {
-          text: "Thông tin cá nhân",
-          path: "/dashboard/emp/profile",
-        },
-        {
-          text: "Phiếu lương tạm",
-          path: "/dashboard/emp/payslips",
-        },
-        {
-          text: "Phiếu lương chính thức",
-          path: "/dashboard/emp/payslips-official",
-        },
-        {
-          text: "Bảng kê thu nhập",
-          path: "/dashboard/emp/income-summary",
-        },
-        {
-          text: "KPI P3 của tôi",
-          path: "/dashboard/emp/p3-kpi",
-        },
-      ],
+      children: [{ text: "Thông tin cá nhân", path: "/dashboard/emp/profile" }],
     },
     {
-      text: "Chấm công & nghỉ phép",
-      icon: EventAvailableIcon,
-      children: [
-        {
-          text: "Bảng chấm công",
-          path: "/dashboard/emp/attendances",
-        },
-        {
-          text: "Bảng công hằng ngày",
-          path: "/dashboard/emp/my-attendance",
-        },
-        {
-          text: "Đơn OT / Bổ sung công",
-          path: "/dashboard/emp/attendance-requests",
-        },
-        {
-          text: "Nghỉ phép",
-          path: "/dashboard/emp/leave",
-        },
-      ],
-    },
-  ],
-
-  "trưởng phòng": [
-    {
-      text: "Trang chủ",
-      icon: HomeIcon,
-      path: "/dashboard/manager",
-    },
-    {
-      text: "Cá nhân của tôi",
-      icon: PeopleIcon,
-      children: [
-        {
-          text: "Bảng công của tôi",
-          path: "/dashboard/manager/my-attendance",
-        },
-        {
-          text: "Log chấm công của tôi",
-          path: "/dashboard/manager/my-attendance-logs",
-        },
-        {
-          text: "Đơn OT / bổ sung công",
-          path: "/dashboard/manager/my-attendance-requests",
-        },
-        {
-          text: "Đơn nghỉ của tôi",
-          path: "/dashboard/manager/my-leave",
-        },
-        {
-          text: "KPI của tôi",
-          path: "/dashboard/manager/my-kpi",
-        },
-        {
-          text: "Bảng lương của tôi",
-          path: "/dashboard/manager/payslips",
-        },
-        {
-          text: "Bảng kê thu nhập của tôi",
-          path: "/dashboard/manager/income-summary",
-        },
-      ],
-    },
-    {
-      text: "Quản lý phòng ban",
-      icon: FactCheckIcon,
-      children: [
-        {
-          text: "Chấm công phòng ban",
-          path: "/dashboard/manager/attendances",
-        },
-        {
-          text: "Duyệt nghỉ phép nhân viên",
-          path: "/dashboard/manager/leave-approvals",
-        },
-        {
-          text: "Đề xuất thưởng/phạt",
-          path: "/dashboard/manager/reward-penalty-proposals",
-        },
-      ],
-    },
-    {
-      text: "Đánh giá",
+      text: "Đánh giá của tôi (P2)",
       icon: AutoGraphIcon,
+      children: [{ text: "Phiếu đánh giá", path: "/dashboard/emp/evaluation/forms" }],
+    },
+    {
+      text: "KPI của tôi (P3)",
+      icon: AssessmentIcon,
+      path: "/dashboard/emp/p3-kpi",
+    },
+    {
+      text: "Chấm công",
+      icon: AccessTimeIcon,
       children: [
-        {
-          text: "Đánh giá P2",
-          path: "/dashboard/manager/p2-evaluations",
-        },
-        {
-          text: "Xem đánh giá P2",
-          path: "/dashboard/manager/p2-view",
-        },
-        {
-          text: "Đánh giá P3",
-          path: "/dashboard/manager/p3-evaluations",
-        },
+        { text: "Chấm công", path: "/dashboard/emp/attendances" },
+        { text: "Đăng ký OT", path: "/dashboard/emp/attendance-requests" },
+      ],
+    },
+    {
+      text: "Nghỉ phép",
+      icon: BeachAccessIcon,
+      path: "/dashboard/emp/leave",
+    },
+    {
+      text: "Phiếu lương",
+      icon: RequestQuoteIcon,
+      children: [
+        { text: "Bảng lương của tôi", path: "/dashboard/emp/payslips" },
+        { text: "Bảng kê thu nhập", path: "/dashboard/emp/income-summary" },
       ],
     },
   ],
 
   manager: [
-    {
-      text: "Trang chủ",
-      icon: HomeIcon,
-      path: "/dashboard/manager",
-    },
+    { text: "Trang chủ", icon: HomeIcon, path: "/dashboard/manager" },
     {
       text: "Cá nhân của tôi",
       icon: PeopleIcon,
       children: [
-        {
-          text: "Bảng công của tôi",
-          path: "/dashboard/manager/my-attendance",
-        },
-        {
-          text: "Log chấm công của tôi",
-          path: "/dashboard/manager/my-attendance-logs",
-        },
-        {
-          text: "Đơn OT / bổ sung công",
-          path: "/dashboard/manager/my-attendance-requests",
-        },
-        {
-          text: "Đơn nghỉ của tôi",
-          path: "/dashboard/manager/my-leave",
-        },
-        {
-          text: "KPI của tôi",
-          path: "/dashboard/manager/my-kpi",
-        },
-        {
-          text: "Bảng lương của tôi",
-          path: "/dashboard/manager/payslips",
-        },
-        {
-          text: "Bảng kê thu nhập của tôi",
-          path: "/dashboard/manager/income-summary",
-        },
+        { text: "Chấm công của tôi", path: "/dashboard/manager/my-attendance" },
+        { text: "Đăng ký OT", path: "/dashboard/manager/my-attendance-requests" },
+        { text: "Đơn nghỉ của tôi", path: "/dashboard/manager/my-leave" },
+        { text: "KPI của tôi", path: "/dashboard/manager/my-kpi" },
+        { text: "Phiếu lương của tôi", path: "/dashboard/manager/payslips" },
+        { text: "Bảng kê thu nhập của tôi", path: "/dashboard/manager/income-summary" },
       ],
+    },
+    {
+      text: "Duyệt đánh giá (P2)",
+      icon: AutoGraphIcon,
+      children: [{ text: "Phiếu đánh giá cần chấm", path: "/dashboard/manager/evaluation/forms" }],
+    },
+    {
+      text: "Chấm KPI (P3)",
+      icon: AssessmentIcon,
+      path: "/dashboard/manager/p3-evaluations",
     },
     {
       text: "Quản lý phòng ban",
       icon: FactCheckIcon,
       children: [
-        {
-          text: "Chấm công phòng ban",
-          path: "/dashboard/manager/attendances",
-        },
-        {
-          text: "Duyệt nghỉ phép nhân viên",
-          path: "/dashboard/manager/leave-approvals",
-        },
-        {
-          text: "Đề xuất thưởng/phạt",
-          path: "/dashboard/manager/reward-penalty-proposals",
-        },
+        { text: "Chấm công phòng ban", path: "/dashboard/manager/attendances" },
+        { text: "Duyệt nghỉ phép nhân viên", path: "/dashboard/manager/leave-approvals" },
+        { text: "Đề xuất thưởng/phạt", path: "/dashboard/manager/reward-penalty-proposals" },
       ],
-    },
-    {
-      text: "Đánh giá",
-      icon: AutoGraphIcon,
-      children: [
-        {
-          text: "Đánh giá P2",
-          path: "/dashboard/manager/p2-evaluations",
-        },
-        {
-          text: "Xem đánh giá P2",
-          path: "/dashboard/manager/p2-view",
-        },
-        {
-          text: "Đánh giá P3",
-          path: "/dashboard/manager/p3-evaluations",
-        },
-      ],
-    },
-  ],
-
-  "giám đốc": [
-    {
-      text: "Duyệt P2",
-      icon: FactCheckIcon,
-      path: "/dashboard/board/p2-approvals",
-    },
-    {
-      text: "Duyệt P3",
-      icon: AutoGraphIcon,
-      path: "/dashboard/board/p3-approvals",
-    },
-    {
-      text: "Duyệt OT trưởng phòng",
-      icon: EventAvailableIcon,
-      path: "/dashboard/board/ot-approvals",
-    },
-    {
-      text: "Duyệt nghỉ phép trưởng phòng",
-      icon: CalendarOutlined,
-      path: "/dashboard/board/leave-approvals",
-    },
-    {
-      text: "Duyệt bảng lương",
-      icon: RequestQuoteIcon,
-      path: "/dashboard/board/payroll-approvals",
-    },
-    {
-      text: "Duyệt thưởng/phạt",
-      icon: PaidIcon,
-      path: "/dashboard/board/reward-penalty-approvals",
     },
   ],
 
   board: [
+    { text: "Trang chủ", icon: HomeIcon, path: "/dashboard/board/p2-approvals" },
     {
-      text: "Duyệt P2",
-      icon: FactCheckIcon,
+      text: "Duyệt đánh giá (P2)",
+      icon: AutoGraphIcon,
       path: "/dashboard/board/p2-approvals",
     },
     {
-      text: "Duyệt P3",
-      icon: AutoGraphIcon,
+      text: "Duyệt KPI (P3)",
+      icon: AssessmentIcon,
       path: "/dashboard/board/p3-approvals",
     },
     {
@@ -494,13 +186,8 @@ export const MenuConfig: Record<string, any[]> = {
     },
     {
       text: "Duyệt nghỉ phép trưởng phòng",
-      icon: CalendarOutlined,
+      icon: BeachAccessIcon,
       path: "/dashboard/board/leave-approvals",
-    },
-    {
-      text: "Duyệt bảng lương",
-      icon: RequestQuoteIcon,
-      path: "/dashboard/board/payroll-approvals",
     },
     {
       text: "Duyệt thưởng/phạt",
@@ -510,121 +197,59 @@ export const MenuConfig: Record<string, any[]> = {
   ],
 
   admin: [
-    {
-      text: "Trang chủ",
-      icon: HomeOutlined,
-      path: "/dashboard/admin",
-    },
-
+    { text: "Trang chủ", icon: HomeIcon, path: "/dashboard/admin" },
     {
       text: "Cơ cấu tổ chức",
-      icon: ApartmentOutlined,
-
+      icon: ApartmentIcon,
       children: [
-        {
-          text: "Phòng ban",
-          path: "/dashboard/admin/departments",
-        },
-
-        {
-          text: "Chức vụ",
-          path: "/dashboard/admin/positions",
-        },
-
-        // {
-        //   text: "Cấp bậc",
-        //   path: "/dashboard/admin/levels",
-        // },
+        { text: "Phòng ban", path: "/dashboard/admin/departments" },
+        { text: "Chức vụ", path: "/dashboard/admin/positions" },
       ],
     },
     {
-      text: "Cấu hình P1",
-      icon: ClusterOutlined,
-
+      text: "Cấu hình lương vị trí (P1)",
+      icon: ClusterIcon,
+      path: "/dashboard/admin/salary-config",
+    },
+    {
+      text: "Cấu hình đánh giá (P2)",
+      icon: AutoGraphIcon,
       children: [
-        {
-          text: "Bậc lương P1",
-          path: "/dashboard/admin/salary-config",
-        },
+        { text: "Khung năng lực", path: "/dashboard/admin/evaluation/frameworks" },
+        { text: "Mẫu đánh giá", path: "/dashboard/hr/evaluation/templates" },
+        { text: "Tạo mẫu đánh giá", path: "/dashboard/admin/evaluation/templates/new" },
       ],
     },
     {
-      text: "Cấu hình P2",
-      icon: SolutionOutlined,
-
+      text: "Cấu hình KPI (P3)",
+      icon: AssessmentIcon,
+      path: "/dashboard/admin/p3-config",
+    },
+    {
+      text: "Cấu hình chấm công",
+      icon: AccessTimeIcon,
+      path: "/dashboard/hr/attendance-config",
+    },
+    {
+      text: "Cấu hình nghỉ phép",
+      icon: BeachAccessIcon,
       children: [
-        {
-          text: "Cấu hình P2",
-          path: "/dashboard/admin/p2-config",
-        },
+        { text: "Loại nghỉ phép", path: "/dashboard/admin/leave-config" },
+        { text: "Ngày nghỉ lễ", path: "/dashboard/admin/holidays" },
       ],
     },
     {
-      text: "Cấu hình P3",
-      icon: BarChartOutlined,
-
-      children: [
-        {
-          text: "Cấu hình P3",
-          path: "/dashboard/admin/p3-config",
-        },
-      ],
+      text: "Cấu hình OT",
+      icon: EventAvailableIcon,
+      path: "/dashboard/admin/ot-config",
     },
     {
       text: "Cấu hình khoản lương",
-      icon: DollarCircleOutlined,
-
+      icon: PaidIcon,
       children: [
-        {
-          text: "Phụ cấp",
-          path: "/dashboard/admin/allowances",
-        },
-
-        {
-          text: "Khấu trừ",
-          path: "/dashboard/admin/deductions",
-        },
-        {
-          text: "Thưởng / Phạt",
-          path: "/dashboard/admin/rewards-penalties",
-        },
-      ],
-    },
-
-    {
-      text: "Chấm công & nghỉ phép",
-      icon: ScheduleOutlined,
-
-      children: [
-        {
-          text: "Nghỉ phép",
-          path: "/dashboard/admin/leave-config",
-        },
-        {
-          text: "Ngày nghỉ lễ",
-          path: "/dashboard/admin/holidays",
-        },
-        {
-          text: "OT",
-          path: "/dashboard/admin/ot-config",
-        },
-      ],
-    },
-
-    {
-      text: "Quyền hệ thống",
-      icon: SafetyCertificateOutlined,
-
-      children: [
-        {
-          text: "Vai trò",
-          path: "/dashboard/admin/vaitros",
-        },
-
-        {
-          text: "Phân quyền",
-          path: "/dashboard/admin/permissions",
-        },
+        { text: "Phụ cấp", path: "/dashboard/admin/allowances" },
+        { text: "Khấu trừ", path: "/dashboard/admin/deductions" },
+        { text: "Thưởng / Phạt", path: "/dashboard/admin/rewards-penalties" },
       ],
     },
   ],

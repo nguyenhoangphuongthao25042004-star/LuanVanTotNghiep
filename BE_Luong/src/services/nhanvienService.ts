@@ -1,5 +1,6 @@
 import { nhanVienRepository } from "../repositories/nhanvienRepository";
 import { nhanVienMapper } from "../mapper/nhanvienMapper";
+import { canonicalRole, VAI_TRO } from "../utils/vaiTro";
 
 const getAllEmployees = async () => {
   const employees = await nhanVienRepository.findAll();
@@ -14,22 +15,13 @@ const getEmployeeDetail = async (cccd: string) => {
 
 const timkiemEmployees = async (keyword: string) => {
   if (!keyword || keyword.trim() === "") {
-    return []; 
+    return [];
   }
 
   const employees = await nhanVienRepository.timkiemEmployees(keyword.trim());
-  
+
   return employees.map(nhanVienMapper.mapEmployeeList);
 }
-
-const normalizeRole = (value: any) =>
-  String(value || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "D")
-    .trim()
-    .toLowerCase();
 
 const getHomeProfile = async (user: any = {}) => {
   if (!user.cccd) throw new Error("UNAUTHENTICATED");
@@ -43,11 +35,7 @@ const getHomeProfile = async (user: any = {}) => {
   const idPhongBan = qdNhanSu?.id_pban_moi;
   const idChucVu = qdNhanSu?.id_chuc_vu_moi;
   const role = user.role || employee.tai_khoan?.vai_tro?.ten_vai_tro;
-  const normalizedRole = normalizeRole(role);
-  const rawRole = String(role || "").toLowerCase();
-  const isManager =
-    ["truong phong", "manager"].some((item) => normalizedRole.includes(item)) ||
-    rawRole.includes("trÆ°á»Ÿng phĂ²ng");
+  const isManager = canonicalRole(role) === VAI_TRO.TRUONG_PHONG;
 
   const [phuCap, nhanVienCungPhong, truongPhong] = await Promise.all([
     nhanVienRepository.findAllowancesForCurrentAssignment(idPhongBan, idChucVu, employee.cccd),

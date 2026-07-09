@@ -114,208 +114,6 @@ const handleError = (res: Response, error: any) => {
   });
 };
 
-const getAllNhom = async (req: Request, res: Response) => {
-  try {
-    const data = await danhgiaService.getAllNhom();
-    return res.status(200).json({ success: true, data });
-  } catch (error: any) {
-    return handleError(res, error);
-  }
-};
-
-const getNhomDetail = async (req: Request<{ id: string }>, res: Response) => {
-  try {
-    const data = await danhgiaService.getNhomDetail(req.params.id);
-    return res.status(200).json({ success: true, data });
-  } catch (error: any) {
-    return handleError(res, error);
-  }
-};
-
-const createNhom = async (req: Request, res: Response) => {
-  try {
-    const data = await danhgiaService.createNhom(req.body);
-    return res.status(201).json({
-      success: true,
-      message: "Tao nhom danh gia thanh cong",
-      data,
-    });
-  } catch (error: any) {
-    return handleError(res, error);
-  }
-};
-
-const updateNhom = async (req: Request<{ id: string }>, res: Response) => {
-  try {
-    const data = await danhgiaService.updateNhom(req.params.id, req.body);
-    return res.status(200).json({
-      success: true,
-      message: "Cap nhat nhom danh gia thanh cong",
-      data,
-    });
-  } catch (error: any) {
-    return handleError(res, error);
-  }
-};
-
-const deleteNhom = async (req: Request<{ id: string }>, res: Response) => {
-  try {
-    await danhgiaService.deleteNhom(req.params.id);
-    return res.status(200).json({
-      success: true,
-      message: "Xoa nhom danh gia thanh cong",
-    });
-  } catch (error: any) {
-    return handleError(res, error);
-  }
-};
-
-const getAllTieuChi = async (req: Request, res: Response) => {
-  try {
-    const data = await danhgiaService.getAllTieuChi(req.query);
-    return res.status(200).json({ success: true, data });
-  } catch (error: any) {
-    return handleError(res, error);
-  }
-};
-
-const getTieuChiDetail = async (
-  req: Request<{ id: string }>,
-  res: Response,
-) => {
-  try {
-    const data = await danhgiaService.getTieuChiDetail(req.params.id);
-    return res.status(200).json({ success: true, data });
-  } catch (error: any) {
-    return handleError(res, error);
-  }
-};
-
-const createTieuChi = async (req: Request, res: Response) => {
-  try {
-    const data = await danhgiaService.createTieuChi(req.body);
-    return res.status(201).json({
-      success: true,
-      message: "Tao tieu chi danh gia thanh cong",
-      data,
-    });
-  } catch (error: any) {
-    return handleError(res, error);
-  }
-};
-
-const updateTieuChi = async (
-  req: Request<{ id: string }>,
-  res: Response,
-) => {
-  try {
-    const data = await danhgiaService.updateTieuChi(req.params.id, req.body);
-    return res.status(200).json({
-      success: true,
-      message: "Cap nhat tieu chi danh gia thanh cong",
-      data,
-    });
-  } catch (error: any) {
-    return handleError(res, error);
-  }
-};
-
-const deleteTieuChi = async (
-  req: Request<{ id: string }>,
-  res: Response,
-) => {
-  try {
-    await danhgiaService.deleteTieuChi(req.params.id);
-    return res.status(200).json({
-      success: true,
-      message: "Xoa tieu chi danh gia thanh cong",
-    });
-  } catch (error: any) {
-    return handleError(res, error);
-  }
-};
-
-const getAllCauHinhHeSo = async (req: Request, res: Response) => {
-  try {
-    const data = await danhgiaService.getAllCauHinhHeSo();
-    return res.status(200).json({ success: true, data });
-  } catch (error: any) {
-    return handleError(res, error);
-  }
-};
-
-const getCauHinhHeSoDetail = async (
-  req: Request<{ id: string }>,
-  res: Response,
-) => {
-  try {
-    const data = await danhgiaService.getCauHinhHeSoDetail(req.params.id);
-    return res.status(200).json({ success: true, data });
-  } catch (error: any) {
-    return handleError(res, error);
-  }
-};
-
-const createCauHinhHeSo = async (req: Request, res: Response) => {
-  try {
-    const data = await danhgiaService.createCauHinhHeSo(req.body);
-    return res.status(201).json({
-      success: true,
-      message: "Tao cau hinh he so thanh cong",
-      data,
-    });
-  } catch (error: any) {
-    return handleError(res, error);
-  }
-};
-
-const updateCauHinhHeSo = async (
-  req: Request<{ id: string }>,
-  res: Response,
-) => {
-  try {
-    const data = await danhgiaService.updateCauHinhHeSo(req.params.id, req.body);
-    return res.status(200).json({
-      success: true,
-      message: "Cap nhat cau hinh he so thanh cong",
-      data,
-    });
-  } catch (error: any) {
-    return handleError(res, error);
-  }
-};
-
-const deleteCauHinhHeSo = async (
-  req: Request<{ id: string }>,
-  res: Response,
-) => {
-  try {
-    await danhgiaService.deleteCauHinhHeSo(req.params.id);
-    return res.status(200).json({
-      success: true,
-      message: "Ngung ap dung cau hinh he so thanh cong",
-    });
-  } catch (error: any) {
-    return handleError(res, error);
-  }
-};
-
-const recalculateCauHinhHeSoDiemToiDa = async (
-  req: Request,
-  res: Response,
-) => {
-  try {
-    const data = await (danhgiaService as any).recalculateCauHinhHeSoDiemToiDa();
-    return res.status(200).json({
-      success: true,
-      message: "Tinh lai diem toi da cau hinh he so thanh cong",
-      data,
-    });
-  } catch (error: any) {
-    return handleError(res, error);
-  }
-};
-
 const getAllCauHinhLuong = async (req: Request, res: Response) => {
   try {
     const data = await danhgiaService.getAllCauHinhLuong();
@@ -443,15 +241,6 @@ const applyP1SalaryDraft = async (req: AuthRequest, res: Response) => {
   }
 };
 
-const getFormDanhGiaChucVu = async (req: Request, res: Response) => {
-  try {
-    const data = await (danhgiaService as any).getFormDanhGiaChucVu();
-    return res.status(200).json({ success: true, data });
-  } catch (error: any) {
-    return handleError(res, error);
-  }
-};
-
 const getAllCvuDanhGia = async (req: Request, res: Response) => {
   try {
     const data = await (danhgiaService as any).getAllCvuDanhGia(req.query);
@@ -536,22 +325,6 @@ const deleteCvuDanhGia = async (
 };
 
 export const danhgiaController = {
-  getAllNhom,
-  getNhomDetail,
-  createNhom,
-  updateNhom,
-  deleteNhom,
-  getAllTieuChi,
-  getTieuChiDetail,
-  createTieuChi,
-  updateTieuChi,
-  deleteTieuChi,
-  getAllCauHinhHeSo,
-  getCauHinhHeSoDetail,
-  createCauHinhHeSo,
-  updateCauHinhHeSo,
-  deleteCauHinhHeSo,
-  recalculateCauHinhHeSoDiemToiDa,
   getAllCauHinhLuong,
   getCauHinhLuongDetail,
   createCauHinhLuong,
@@ -562,7 +335,6 @@ export const danhgiaController = {
   previewP1SalaryDraft,
   createP1SalaryDraft,
   applyP1SalaryDraft,
-  getFormDanhGiaChucVu,
   getAllCvuDanhGia,
   getCvuDanhGiaDetail,
   createCvuDanhGia,

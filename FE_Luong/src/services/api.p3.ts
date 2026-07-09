@@ -5,6 +5,11 @@ const createHeSo = (payload: any) => API.post("/p3/he-so", payload);
 const updateHeSo = (id: string, payload: any) => API.put(`/p3/he-so/${id}`, payload);
 const deleteHeSo = (id: string) => API.delete(`/p3/he-so/${id}`);
 
+const listKpi = () => API.get("/p3/kpi");
+const createKpi = (payload: any) => API.post("/p3/kpi", payload);
+const updateKpi = (id: string, payload: any) => API.put(`/p3/kpi/${id}`, payload);
+const deleteKpi = (id: string) => API.delete(`/p3/kpi/${id}`);
+
 const listGanKpi = (params?: any) => API.get("/p3/gan-kpi", { params });
 const getGanKpiDetail = (id: string) => API.get(`/p3/gan-kpi/${id}`);
 const getFormGanKpi = (cccd: string, params?: any) => API.get(`/p3/form/${cccd}`, { params });
@@ -20,7 +25,6 @@ const rejectGanKpiBatch = (payload: any) => API.post("/p3/gan-kpi/batch/reject",
 const evaluateGanKpi = (id: string, payload: any) => API.post(`/p3/gan-kpi/${id}/evaluate`, payload);
 const feedbackGanKpi = (id: string, payload: any) => API.post(`/p3/gan-kpi/${id}/phan-hoi`, payload);
 const resolveFeedback = (id: string, payload: any) => API.post(`/p3/phan-hoi/${id}/xu-ly`, payload);
-const lockDepartment = (id: string) => API.post(`/p3/gan-kpi/${id}/chot-phong-ban`);
 
 const getHistory = (cccd: string) => API.get(`/p3/lich-su/${cccd}`);
 const getMonthlyReport = (params?: any) => API.get("/p3/bao-cao-cuoi-thang", { params });
@@ -32,6 +36,10 @@ export const P3API = {
   createHeSo,
   updateHeSo,
   deleteHeSo,
+  listKpi,
+  createKpi,
+  updateKpi,
+  deleteKpi,
   listGanKpi,
   getGanKpiDetail,
   getFormGanKpi,
@@ -47,7 +55,6 @@ export const P3API = {
   evaluateGanKpi,
   feedbackGanKpi,
   resolveFeedback,
-  lockDepartment,
   getHistory,
   getMonthlyReport,
   updateNhomChucDanhP3,

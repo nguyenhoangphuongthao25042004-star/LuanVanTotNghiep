@@ -11,6 +11,21 @@ const checkTenChucVu = (ten_chuc_vu: string, errors: string[]) => {
   }
 };
 
+const checkLuongP2ToiDa = (luong_p2_toi_da: any, errors: string[]) => {
+  if (luong_p2_toi_da === undefined || luong_p2_toi_da === null) return;
+  const value = Number(luong_p2_toi_da);
+  if (Number.isNaN(value) || value < 0) {
+    errors.push("Lương P2 tối đa phải là số không âm");
+  }
+};
+
+const checkIdNhomChucDanh = (id_nhom_chuc_danh: any, errors: string[]) => {
+  if (id_nhom_chuc_danh === undefined || id_nhom_chuc_danh === null) return;
+  if (String(id_nhom_chuc_danh).trim() === "") {
+    errors.push("Mã nhóm chức danh không được để trống");
+  }
+};
+
 const validateCreate = (req: Request, res: Response, next: NextFunction): void => {
   const data = req.body;
   const errors: string[] = [];
@@ -27,12 +42,16 @@ const validateCreate = (req: Request, res: Response, next: NextFunction): void =
   // 2. Kiểm tra tên chức vụ
   checkTenChucVu(data.ten_chuc_vu, errors);
 
+  // 3. Kiểm tra lương P2 tối đa và nhóm chức danh (dùng cho cấu hình P2/P3)
+  checkLuongP2ToiDa(data.luong_p2_toi_da, errors);
+  checkIdNhomChucDanh(data.id_nhom_chuc_danh, errors);
+
   // Nếu có lỗi, chặn request và trả về lỗi 400 (Bad Request) ngay lập tức
   if (errors.length > 0) {
     res.status(400).json({
       success: false,
       message: "Dữ liệu đầu vào không hợp lệ",
-      errors: errors 
+      errors: errors
     });
     return; // Dừng thực thi
   }
@@ -44,10 +63,12 @@ const validateCreate = (req: Request, res: Response, next: NextFunction): void =
 const validateUpdate = (req: Request, res: Response, next: NextFunction): void => {
   const data = req.body;
   const errors: string[] = [];
-  
+
   if (data.ten_chuc_vu !== undefined) {
     checkTenChucVu(data.ten_chuc_vu, errors);
   }
+  checkLuongP2ToiDa(data.luong_p2_toi_da, errors);
+  checkIdNhomChucDanh(data.id_nhom_chuc_danh, errors);
 
   if (errors.length > 0) {
     res.status(400).json({

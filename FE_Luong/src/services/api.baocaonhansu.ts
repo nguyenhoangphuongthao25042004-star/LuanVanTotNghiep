@@ -5,8 +5,6 @@ const getPhuCapReport = () => API.get("/hr/phu-cap");
 const getKhauTruReport = (params?: { thang?: number; nam?: number }) =>
   API.get("/hr/khau-tru", { params });
 
-const getOTReport = () => API.get("/hr/ot");
-
 const getNgayNghiLeReport = (params?: { nam?: number }) =>
   API.get("/hr/ngay-nghi-le", { params });
 
@@ -22,7 +20,6 @@ const getThuongPhatReport = (params?: {
 export {
   getPhuCapReport,
   getKhauTruReport,
-  getOTReport,
   getNgayNghiLeReport,
   getNghiPhepNamReport,
   getThuongPhatReport,

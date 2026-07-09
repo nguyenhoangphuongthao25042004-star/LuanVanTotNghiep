@@ -29,41 +29,12 @@ export type MucHuong = (typeof MUC_HUONG_LUONG)[keyof typeof MUC_HUONG_LUONG];
 // LOAI_LY_DO — enum theo loại nghỉ
 // =========================
 
-/** Việc riêng hưởng lương / không lương (Điều 113 BLLĐ 2019) */
-export const LOAI_LY_DO_VR = {
-  BAN_THAN_KET_HON: "BAN_THAN_KET_HON",
-  CON_KET_HON: "CON_KET_HON",
-  CHA_ME_CHET: "CHA_ME_CHET",
-  VO_CHONG_CHET: "VO_CHONG_CHET",
-  CON_CHET: "CON_CHET",
-  ONG_BA_CHET: "ONG_BA_CHET",
-  ANH_CHI_EM_CHET: "ANH_CHI_EM_CHET",
-  CHA_ME_KET_HON: "CHA_ME_KET_HON",
-} as const;
-export type LoaiLyDoVR = (typeof LOAI_LY_DO_VR)[keyof typeof LOAI_LY_DO_VR];
-
 /** Chăm con ốm (BHXH Điều 38) */
 export const LOAI_LY_DO_CON_OM = {
   CON_OM_DUOI_3: "CON_OM_DUOI_3",
   CON_OM_3_7: "CON_OM_3_7",
 } as const;
 export type LoaiLyDoConOm = (typeof LOAI_LY_DO_CON_OM)[keyof typeof LOAI_LY_DO_CON_OM];
-
-/** Dưỡng sức sau ốm (BHXH Điều 41) */
-export const LOAI_LY_DO_DS_OM = {
-  BENH_DAI_NGAY: "BENH_DAI_NGAY",
-  PHU_THUAT: "PHU_THUAT",
-  KHAC: "KHAC",
-} as const;
-export type LoaiLyDoDsOm = (typeof LOAI_LY_DO_DS_OM)[keyof typeof LOAI_LY_DO_DS_OM];
-
-/** Dưỡng sức sau thai sản (BHXH Điều 41) */
-export const LOAI_LY_DO_DS_TS = {
-  SINH_CON_2: "SINH_CON_2",
-  SINH_CON_PT: "SINH_CON_PT",
-  KHAC: "KHAC",
-} as const;
-export type LoaiLyDoDsTs = (typeof LOAI_LY_DO_DS_TS)[keyof typeof LOAI_LY_DO_DS_TS];
 
 // =========================
 // POLICY DIEU_KIEN (JSONB shape)

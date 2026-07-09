@@ -33,10 +33,6 @@ const ganKpiInclude = {
   },
 };
 
-const removedKhung = async () => {
-  throw new Error("P3_KHUNG_REMOVED");
-};
-
 const getAllHeSo = async () => {
   return prisma.cau_hinh_he_so_p3.findMany({
     orderBy: [{ diem_tu: "asc" }, { id: "asc" }],
@@ -247,15 +243,6 @@ export const p3Repository = {
   updateKpi,
   deleteKpi,
   getPhongBanById,
-  getAllKhung: removedKhung,
-  getKhungById: removedKhung,
-  getKhungByPhongBanQuarter: removedKhung,
-  getActiveKhungByPhongBanQuarter: removedKhung,
-  createKhungWithDetails: removedKhung,
-  updateKhungWithDetails: removedKhung,
-  deleteKhung: removedKhung,
-  countKhung: removedKhung,
-  countGanKpiByKhung: removedKhung,
   countGanKpi,
   getNhanVienForP3,
   getGanKpiByEmployeeMonth,

@@ -13,21 +13,27 @@ import {
   Row,
   Select,
   Space,
-  Statistic,
   Table,
   Tabs,
   Tag,
-  Typography,
   message,
 } from "antd";
-import { CheckCircleOutlined, EyeOutlined, ReloadOutlined } from "@ant-design/icons";
+import {
+  CheckCircleOutlined,
+  ClockCircleOutlined,
+  CloseCircleOutlined,
+  EyeOutlined,
+  FileTextOutlined,
+  ReloadOutlined,
+  SolutionOutlined,
+} from "@ant-design/icons";
 import { useEffect, useMemo, useState } from "react";
 import dayjs from "dayjs";
 import { useTheme } from "../../context/giaodiencontext";
 import { PersonnelDecisionAPI } from "../../services/api.quyetdinhnhansu";
 import { GetData_NhanVien } from "../../services/api.service";
-
-const { Title, Text } = Typography;
+import PageHeader from "../../components/common/PageHeader";
+import StatTile from "../../components/common/StatTile";
 
 const decisionTypes = [
   { value: "NANG_BAC_LUONG", label: "Nâng bậc lương" },
@@ -339,28 +345,24 @@ const HRPersonnelDecisionPage = () => {
   return (
     <div style={{ minHeight: "100vh", background: colors.page, padding: 24 }}>
       <Space direction="vertical" size={18} style={{ width: "100%" }}>
-        <Card style={{ borderRadius: 8, border: `1px solid ${colors.border}`, background: colors.card }}>
-          <Row justify="space-between" align="middle" gutter={[16, 16]}>
-            <Col>
-              <Title level={3} style={{ margin: 0, color: colors.text }}>Quản lý quyết định nhân sự</Title>
-              <Text style={{ color: colors.sub }}>
-                Ghi nhận quyết định đã được phê duyệt bên ngoài, theo dõi ngày hiệu lực và lịch sử cập nhật nhân sự.
-              </Text>
-            </Col>
-            <Col>
-              <Space wrap>
-                <Button icon={<ReloadOutlined />} onClick={fetchData}>Tải lại</Button>
-                <Button type="primary" icon={<CheckCircleOutlined />} loading={saving} onClick={applyDue}>Áp dụng đến hạn</Button>
-              </Space>
-            </Col>
-          </Row>
-        </Card>
+        <PageHeader
+          isDark={isDark}
+          icon={<SolutionOutlined />}
+          title="Quản lý quyết định nhân sự"
+          subtitle="Ghi nhận quyết định đã được phê duyệt bên ngoài, theo dõi ngày hiệu lực và lịch sử cập nhật nhân sự."
+          extra={
+            <Space wrap>
+              <Button icon={<ReloadOutlined />} onClick={fetchData}>Tải lại</Button>
+              <Button type="primary" icon={<CheckCircleOutlined />} loading={saving} onClick={applyDue}>Áp dụng đến hạn</Button>
+            </Space>
+          }
+        />
 
         <Row gutter={[16, 16]}>
-          <Col xs={24} md={6}><Card style={{ borderRadius: 8, background: colors.card }}><Statistic title="Tổng quyết định" value={stats.total} /></Card></Col>
-          <Col xs={24} md={6}><Card style={{ borderRadius: 8, background: colors.card }}><Statistic title="Chờ hiệu lực" value={stats.pending} /></Card></Col>
-          <Col xs={24} md={6}><Card style={{ borderRadius: 8, background: colors.card }}><Statistic title="Đã áp dụng" value={stats.applied} /></Card></Col>
-          <Col xs={24} md={6}><Card style={{ borderRadius: 8, background: colors.card }}><Statistic title="Lỗi áp dụng" value={stats.failed} /></Card></Col>
+          <Col xs={24} md={6}><StatTile isDark={isDark} color="#2563eb" icon={<FileTextOutlined />} title="Tổng quyết định" value={stats.total} /></Col>
+          <Col xs={24} md={6}><StatTile isDark={isDark} color="#d97706" icon={<ClockCircleOutlined />} title="Chờ hiệu lực" value={stats.pending} /></Col>
+          <Col xs={24} md={6}><StatTile isDark={isDark} color="#16a34a" icon={<CheckCircleOutlined />} title="Đã áp dụng" value={stats.applied} /></Col>
+          <Col xs={24} md={6}><StatTile isDark={isDark} color="#dc2626" icon={<CloseCircleOutlined />} title="Lỗi áp dụng" value={stats.failed} /></Col>
         </Row>
 
         <Alert
@@ -377,7 +379,7 @@ const HRPersonnelDecisionPage = () => {
           description="Nếu doanh nghiệp chỉ thay đổi số tiền của một bậc lương hoặc chức danh mà nhân viên không đổi bậc, HR cập nhật ở chức năng thang bảng lương P1. Quyết định nhân sự chỉ dùng khi nhân viên đổi bậc, chức vụ, phòng ban hoặc nội dung hồ sơ."
         />
 
-        <Card title="Nhập trực tiếp quyết định" style={{ borderRadius: 8, background: colors.card, borderColor: colors.border }}>
+        <Card title="Nhập trực tiếp quyết định" style={{ borderRadius: 18, background: colors.card, borderColor: colors.border }}>
           {decisionOptions?.nhan_vien ? (
             <Descriptions bordered size="small" column={3} style={{ marginBottom: 16 }}>
               <Descriptions.Item label="Nhân viên">{decisionOptions.nhan_vien.ho_ten}</Descriptions.Item>
@@ -421,7 +423,7 @@ const HRPersonnelDecisionPage = () => {
           </Form>
         </Card>
 
-        <Card style={{ borderRadius: 8, background: colors.card, borderColor: colors.border }}>
+        <Card style={{ borderRadius: 18, background: colors.card, borderColor: colors.border }}>
           <Row gutter={[12, 12]} align="middle">
             <Col xs={24} md={6}>
               <Select allowClear placeholder="Trạng thái" value={filters.trang_thai} onChange={(v) => setFilters((p: any) => ({ ...p, trang_thai: v }))} options={[
@@ -448,7 +450,7 @@ const HRPersonnelDecisionPage = () => {
               key: "decisions",
               label: "Quyết định đã ghi nhận",
               children: (
-                <Card loading={loading} style={{ borderRadius: 8, background: colors.card, borderColor: colors.border }}>
+                <Card loading={loading} style={{ borderRadius: 18, background: colors.card, borderColor: colors.border }}>
                   <Table
                     rowKey="id"
                     dataSource={decisions}
@@ -472,7 +474,7 @@ const HRPersonnelDecisionPage = () => {
               key: "history",
               label: "Lịch sử thay đổi nhân sự",
               children: (
-                <Card loading={loading} style={{ borderRadius: 8, background: colors.card, borderColor: colors.border }}>
+                <Card loading={loading} style={{ borderRadius: 18, background: colors.card, borderColor: colors.border }}>
                   <Table
                     rowKey="id"
                     dataSource={history}

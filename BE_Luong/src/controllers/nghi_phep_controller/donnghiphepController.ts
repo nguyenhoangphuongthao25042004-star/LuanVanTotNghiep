@@ -36,10 +36,26 @@ const handleDonNghiPhepError = (res: Response, error: any) => {
     "TRUONG_PHONG_NGHI_PHEP_CAN_GIAM_DOC_DUYET",
     "KY_CONG_CLOSED",
     "LY_DO_TAO_THAY_REQUIRED",
+    // Two-step approval / permission scope / half-day / balance adjustment
+    "MANAGER_DEPARTMENT_NOT_FOUND",
+    "CHI_HR_MOI_DUOC_DUYET_CUOI_CUNG",
+    "BUOI_NGHI_KHONG_HOP_LE",
+    "NGHI_NUA_NGAY_CHI_AP_DUNG_1_NGAY",
+    "NGHI_NUA_NGAY_KHONG_AP_DUNG",
+    "DIEU_CHINH_VUOT_QUA_SO_NGAY_CON_LAI",
+    "TEP_DINH_KEM_REQUIRED",
+    "TEP_DINH_KEM_QUA_DAI",
   ];
 
   if (error.message === "NOT_FOUND") {
     return res.status(404).json({ success: false, message: "Khong tim thay don nghi phep" });
+  }
+
+  if (error.message === "SCOPE_DENIED") {
+    return res.status(403).json({
+      success: false,
+      message: "Ban khong co quyen thao tac tren don nghi phep ngoai phong ban minh",
+    });
   }
 
   if (badRequestErrors.includes(error.message)) {
@@ -52,9 +68,9 @@ const handleDonNghiPhepError = (res: Response, error: any) => {
   });
 };
 
-const getAll = async (req: Request, res: Response) => {
+const getAll = async (req: AuthRequest, res: Response) => {
   try {
-    const data = await donnghiphepService.getAllDonNghiPhep(req.query);
+    const data = await donnghiphepService.getAllDonNghiPhep(req.query, req.user);
     return res.status(200).json({ success: true, data });
   } catch (error: any) {
     return handleDonNghiPhepError(res, error);
@@ -95,9 +111,9 @@ const getDetail = async (req: AuthRequest, res: Response) => {
   }
 };
 
-const getManagementDetail = async (req: Request<{ id: string }>, res: Response) => {
+const getManagementDetail = async (req: AuthRequest & Request<{ id: string }>, res: Response) => {
   try {
-    const data = await donnghiphepService.getDonNghiPhepDetail(req.params.id);
+    const data = await donnghiphepService.getDonNghiPhepDetail(req.params.id, req.user);
     return res.status(200).json({ success: true, data });
   } catch (error: any) {
     return handleDonNghiPhepError(res, error);
@@ -124,6 +140,23 @@ const createOnBehalf = async (req: AuthRequest, res: Response) => {
   try {
     const data = await donnghiphepService.createLeaveOnBehalf(req.body, req.user);
     return res.status(201).json({ success: true, message: "HR tao don nghi thay thanh cong", data });
+  } catch (error: any) {
+    return handleDonNghiPhepError(res, error);
+  }
+};
+
+const updateAttachment = async (req: AuthRequest & Request<{ id: string }>, res: Response) => {
+  try {
+    const data = await donnghiphepService.updateMyDonNghiPhepAttachment(
+      String(req.params.id),
+      req.body,
+      req.user,
+    );
+    return res.status(200).json({
+      success: true,
+      message: "Bo sung tep dinh kem thanh cong",
+      data,
+    });
   } catch (error: any) {
     return handleDonNghiPhepError(res, error);
   }
@@ -178,6 +211,37 @@ const remove = async (req: AuthRequest, res: Response) => {
   }
 };
 
+const getHanMuc = async (req: Request, res: Response) => {
+  try {
+    const data = await donnghiphepService.getHanMucForHr(req.query);
+    return res.status(200).json({ success: true, data });
+  } catch (error: any) {
+    return handleDonNghiPhepError(res, error);
+  }
+};
+
+const adjustHanMuc = async (req: AuthRequest, res: Response) => {
+  try {
+    const data = await donnghiphepService.adjustHanMuc(req.body, req.user);
+    return res.status(200).json({
+      success: true,
+      message: "Dieu chinh han muc nghi phep thanh cong",
+      data,
+    });
+  } catch (error: any) {
+    return handleDonNghiPhepError(res, error);
+  }
+};
+
+const getLichSuDieuChinhHanMuc = async (req: Request, res: Response) => {
+  try {
+    const data = await donnghiphepService.getLichSuDieuChinhHanMuc(req.query);
+    return res.status(200).json({ success: true, data });
+  } catch (error: any) {
+    return handleDonNghiPhepError(res, error);
+  }
+};
+
 export const donnghiphepController = {
   getAll,
   getMine,
@@ -186,7 +250,11 @@ export const donnghiphepController = {
   getManagementDetail,
   create,
   createOnBehalf,
+  updateAttachment,
   approve,
   reject,
   remove,
+  getHanMuc,
+  adjustHanMuc,
+  getLichSuDieuChinhHanMuc,
 };

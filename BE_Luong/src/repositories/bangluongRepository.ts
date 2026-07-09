@@ -95,29 +95,27 @@ const getKyCongByMonth = (thang: number, nam: number) =>
 
 const getP2 = async (thang: number, nam: number) => {
   const denNgay = new Date(nam, thang, 1);
-  const kyDanhGia = await prisma.ky_danh_gia_p2.findMany({
+  const kyDanhGia = await prisma.ky_danh_gia_nang_luc.findMany({
     where: {
-      trang_thai: { in: ["DANG_DIEN_RA", "HOAN_THANH"] },
+      trang_thai: { in: ["CLOSED", "LOCKED"] },
       ngay_ket_thuc: { lt: denNgay },
     },
     select: { id: true, ngay_ket_thuc: true },
     orderBy: [{ ngay_ket_thuc: "desc" }, { id: "desc" }],
   });
-  const kyOrder = new Map(kyDanhGia.map((item, index) => [item.id, index]));
-  const rows = await prisma.phieu_danh_gia_p2.findMany({
+  const kyOrder = new Map<string, number>(kyDanhGia.map((item, index: number) => [item.id, index]));
+
+  const rows = await prisma.phieu_danh_gia_nang_luc.findMany({
     where: {
-      OR: [
-        { ky_danh_gia: { in: kyDanhGia.map((item) => item.id) } },
-        { ky_danh_gia: { contains: `${nam}` } },
-      ],
-      trang_thai: "APPROVED",
+      id_ky: { in: kyDanhGia.map((item) => item.id) },
+      trang_thai: { in: ["PUBLISHED", "LOCKED"] },
     },
     orderBy: { updated_at: "desc" },
   });
 
   return rows.sort((a, b) => {
-    const orderA = kyOrder.get(a.ky_danh_gia) ?? Number.MAX_SAFE_INTEGER;
-    const orderB = kyOrder.get(b.ky_danh_gia) ?? Number.MAX_SAFE_INTEGER;
+    const orderA = kyOrder.get(a.id_ky) ?? Number.MAX_SAFE_INTEGER;
+    const orderB = kyOrder.get(b.id_ky) ?? Number.MAX_SAFE_INTEGER;
     if (orderA !== orderB) return orderA - orderB;
     return b.updated_at.getTime() - a.updated_at.getTime();
   });
@@ -158,15 +156,6 @@ const getSpecialRegimes = (from: Date, to: Date) =>
     include: { doi_tuong_nghi_phep: true },
   });
 
-const getThuongPhat = (from: Date, to: Date) =>
-  prisma.quyet_dinh_thuong_phat.findMany({
-    where: {
-      trang_thai: "HIEU_LUC",
-      ngay_hieu_luc: { gte: from, lt: to },
-    },
-    include: { muc_thuong_phat: true },
-  });
-
 const getKhauTruKhac = () => prisma.khau_tru_khac.findMany({ where: { trang_thai: "AP_DUNG" } });
 
 const getKhauTruNhanVien = (thang: number, nam: number) =>
@@ -177,11 +166,12 @@ const getKhauTruNhanVien = (thang: number, nam: number) =>
 
 const getBaoHiem = () => prisma.bao_hiem.findMany({ where: { trang_thai: "AP_DUNG" } });
 
+/** Tra ve TAT CA cau_hinh_ot dang hieu luc (3 loai OT + he so ban dem) — payroll tinh
+ * tien OT theo tung loai gio thuc te, khong con dung 1 cau hinh "NGAY_THUONG" cho ca thang. */
 const getCauHinhOt = (date: Date) =>
-  prisma.cau_hinh_ot.findFirst({
+  prisma.cau_hinh_ot.findMany({
     where: {
       trang_thai: "AP_DUNG",
-      loai_ot: "NGAY_THUONG",
       ngay_ap_dung: { lte: date },
       OR: [{ ngay_ket_thuc: null }, { ngay_ket_thuc: { gte: date } }],
     },
@@ -241,6 +231,9 @@ const getPhieuLuong = (filters: any = {}) =>
     orderBy: [{ id_ky_luong: "desc" }, { cccd_nv: "asc" }],
   });
 
+const getPhieuLuongById = (id_phieu_luong: string) =>
+  prisma.phieu_luong.findUnique({ where: { id_phieu_luong }, include: phieuLuongInclude });
+
 const updatePhieuLuong = (id_phieu_luong: string, data: any) =>
   prisma.phieu_luong.update({
     where: { id_phieu_luong },
@@ -284,6 +277,55 @@ const updatePhanHoiLuong = (id_phan_hoi: string, data: any) =>
 const countOpenPayrollFeedback = (id_ky_luong: string) =>
   prisma.phan_hoi_phieu_luong.count({ where: { id_ky_luong, trang_thai: "OPEN" } });
 
+const getPhienBanList = (id_phieu_luong: string) =>
+  prisma.phieu_luong_phien_ban.findMany({
+    where: { id_phieu_luong },
+    include: { nguoi_tao: true, phan_hoi: true },
+    orderBy: { so_phien_ban: "asc" },
+  });
+
+const getPhienBanById = (id_phien_ban: string) =>
+  prisma.phieu_luong_phien_ban.findUnique({
+    where: { id_phien_ban },
+    include: { nguoi_tao: true, phan_hoi: true, phieu_luong: true },
+  });
+
+const getLatestPhienBan = (id_phieu_luong: string) =>
+  prisma.phieu_luong_phien_ban.findFirst({
+    where: { id_phieu_luong },
+    orderBy: { so_phien_ban: "desc" },
+  });
+
+const getPublishedPhienBan = (id_phieu_luong: string) =>
+  prisma.phieu_luong_phien_ban.findFirst({ where: { id_phieu_luong, trang_thai: "PUBLISHED" } });
+
+/** Tao 1 phien ban moi (DRAFT), tu dong SUPERSEDED phien ban DRAFT truoc do (neu co) trong cung 1 transaction. */
+const createPhienBanLuong = (id_phieu_luong: string, data: any) =>
+  prisma.$transaction(async (tx) => {
+    await tx.phieu_luong_phien_ban.updateMany({
+      where: { id_phieu_luong, trang_thai: "DRAFT" },
+      data: { trang_thai: "SUPERSEDED" },
+    });
+    return tx.phieu_luong_phien_ban.create({
+      data: { ...data, id_phieu_luong },
+      include: { nguoi_tao: true, phan_hoi: true },
+    });
+  });
+
+/** Cong bo 1 phien ban lam ban chinh thuc: SUPERSEDED phien ban PUBLISHED cu (neu co), roi PUBLISH phien ban moi. */
+const publishPhienBanLuong = (id_phieu_luong: string, id_phien_ban: string) =>
+  prisma.$transaction(async (tx) => {
+    await tx.phieu_luong_phien_ban.updateMany({
+      where: { id_phieu_luong, trang_thai: "PUBLISHED", NOT: { id_phien_ban } },
+      data: { trang_thai: "SUPERSEDED" },
+    });
+    return tx.phieu_luong_phien_ban.update({
+      where: { id_phien_ban },
+      data: { trang_thai: "PUBLISHED" },
+      include: { nguoi_tao: true, phan_hoi: true },
+    });
+  });
+
 export const bangluongRepository = {
   getKyLuong,
   getKyLuongById,
@@ -300,7 +342,6 @@ export const bangluongRepository = {
   getLockedTongHopThuNhap,
   getPhuCaps,
   getSpecialRegimes,
-  getThuongPhat,
   getKhauTruKhac,
   getKhauTruNhanVien,
   getBaoHiem,
@@ -310,6 +351,7 @@ export const bangluongRepository = {
   countNguoiPhuThuoc,
   upsertPhieuLuongMany,
   getPhieuLuong,
+  getPhieuLuongById,
   updatePhieuLuong,
   countPhanHoiLuong,
   createPhanHoiLuong,
@@ -317,4 +359,10 @@ export const bangluongRepository = {
   getPhanHoiLuongById,
   updatePhanHoiLuong,
   countOpenPayrollFeedback,
+  getPhienBanList,
+  getPhienBanById,
+  getLatestPhienBan,
+  getPublishedPhienBan,
+  createPhienBanLuong,
+  publishPhienBanLuong,
 };

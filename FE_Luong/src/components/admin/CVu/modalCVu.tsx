@@ -1,4 +1,4 @@
-import { Card, Col, Form, Input, notification, Row, Space} from "antd";
+import { Card, Col, Form, Input, InputNumber, notification, Row, Space} from "antd";
 import FormModalLayout from "../../common/bocucmodalbieumau";
 import Title from "antd/es/typography/Title";
 import Text from "antd/es/typography/Text";
@@ -218,6 +218,37 @@ const ModalCVu = (props: ModalCVuProps) => {
                 </Form.Item>
               </Col>
             </Row>
+          </Space>
+        </Card>
+
+        <Card
+          style={{
+            marginTop: 22,
+            borderRadius: 24,
+            background: isDark ? "#111827" : "#f8fafc",
+            border: `1px solid ${borderColor}`,
+          }}
+        >
+          <Space orientation="vertical" size={22} style={{ width: "100%" }}>
+            <div>
+              <Title level={4} style={{ marginBottom: 4, color: textColor }}>
+                Mức P2 tối đa
+              </Title>
+              <Text style={{ color: subText }}>
+                Trần lương P2 (đánh giá năng lực) áp dụng cho chức vụ này. API danh sách chức vụ
+                hiện chưa trả lại giá trị hiện tại (Backend Gap) — nhập số mới để cập nhật.
+              </Text>
+            </div>
+            <Form.Item label="Mức P2 tối đa (VND)" name="luong_p2_toi_da">
+              <InputNumber<number>
+                size="large"
+                min={0}
+                addonAfter="VND"
+                style={{ width: "100%", height: 52, borderRadius: 16 }}
+                formatter={(value) => `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}
+                parser={(value) => Number(String(value || "").replace(/,/g, ""))}
+              />
+            </Form.Item>
           </Space>
         </Card>
       </Form>

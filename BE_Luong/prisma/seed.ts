@@ -42,12 +42,18 @@ const SEEDED_TABLES = [
   "gan_kpi_p3",
   "danh_muc_kpi_p3",
   "cau_hinh_he_so_p3",
-  "chi_tiet_danh_gia_p2",
-  "phieu_danh_gia_p2",
-  "cau_hinh_tieu_chi_nhom_chuc_danh",
-  "cau_hinh_tieu_chi_chuc_vu",
+  "phan_hoi_danh_gia_nang_luc",
+  "chi_tiet_phieu_danh_gia_nang_luc",
+  "phieu_danh_gia_nang_luc",
+  "danh_sach_nv_danh_gia_nang_luc",
+  "ky_danh_gia_nang_luc_pb",
+  "ky_danh_gia_nang_luc_cv",
+  "ky_danh_gia_nang_luc",
+  "chi_tiet_mau_danh_gia_nang_luc",
+  "mau_danh_gia_nang_luc",
+  "chi_tiet_khung_nang_luc",
+  "khung_nang_luc",
   "danh_muc_tieu_chi",
-  "nhom_danh_gia_p2",
   "chi_tiet_de_xuat_thuong_phat",
   "de_xuat_thuong_phat",
   "quyet_dinh_thuong_phat",
@@ -453,7 +459,7 @@ const EMPLOYEE_PROFILES: Omit<EmployeeProfile, "gender">[] = [
     chuc_vu_id: "KT",
     phong_ban_id: "KT",
     bac_luong_id: "B1",
-    role: "kế toán",
+    role: "trưởng phòng",
     chuyen_nganh: "Kế toán",
     is_manager: true,
     luong_co_ban: 20000000,
@@ -493,7 +499,7 @@ const EMPLOYEE_PROFILES: Omit<EmployeeProfile, "gender">[] = [
     chuc_vu_id: "TP",
     phong_ban_id: "KT",
     bac_luong_id: "B1",
-    role: "kế toán",
+    role: "trưởng phòng",
     chuyen_nganh: "Kế toán",
     is_manager: true,
     luong_co_ban: 18000000,
@@ -782,14 +788,6 @@ async function main() {
 
   // 1.3 Tạo danh mục tiêu chí năng lực P2
   console.log("   ├─ Tạo danh mục tiêu chí năng lực P2...");
-  await prisma.nhom_danh_gia_p2.createMany({
-    data: [
-      { id: "P2_NL", ten_nhom: "Nang luc chuyen mon", mo_ta: "Nhom tieu chi ve chuyen mon va chat luong", trong_so: 45 },
-      { id: "P2_HT", ten_nhom: "Hop tac va xu ly", mo_ta: "Nhom tieu chi ve phoi hop va giai quyet van de", trong_so: 30 },
-      { id: "P2_PT", ten_nhom: "Phat trien va lanh dao", mo_ta: "Nhom tieu chi ve cai tien va lanh dao", trong_so: 25 },
-    ],
-    skipDuplicates: true,
-  });
   await prisma.danh_muc_tieu_chi.createMany({
     data: [
       {
@@ -825,18 +823,6 @@ async function main() {
     ],
     skipDuplicates: true,
   });
-  await prisma.danh_muc_tieu_chi.updateMany({
-    where: { id: { in: ["TC_P2_01", "TC_P2_02"] } },
-    data: { id_nhom_danh_gia_p2: "P2_NL" },
-  });
-  await prisma.danh_muc_tieu_chi.updateMany({
-    where: { id: { in: ["TC_P2_03", "TC_P2_04"] } },
-    data: { id_nhom_danh_gia_p2: "P2_HT" },
-  });
-  await prisma.danh_muc_tieu_chi.updateMany({
-    where: { id: { in: ["TC_P2_05", "TC_P2_06"] } },
-    data: { id_nhom_danh_gia_p2: "P2_PT" },
-  });
 
   const tieuChiP2TheoChucVu = [
     { id_chuc_vu: "GD", weights: [["TC_P2_01", 20], ["TC_P2_02", 15], ["TC_P2_03", 20], ["TC_P2_04", 15], ["TC_P2_05", 10], ["TC_P2_06", 20]] },
@@ -853,61 +839,8 @@ async function main() {
     { id_chuc_vu: "NV", weights: [["TC_P2_01", 25], ["TC_P2_02", 30], ["TC_P2_03", 15], ["TC_P2_04", 20], ["TC_P2_05", 10]] },
   ] as const;
 
-  console.log("   ├─ Tạo cấu hình trọng số tiêu chí P2 theo chức vụ...");
-  for (const config of tieuChiP2TheoChucVu) {
-    for (let i = 0; i < config.weights.length; i++) {
-      const [idTieuChi, trongSo] = config.weights[i];
-      await prisma.cau_hinh_tieu_chi_chuc_vu.upsert({
-        where: {
-          id_chuc_vu_id_tieu_chi: {
-            id_chuc_vu: config.id_chuc_vu,
-            id_tieu_chi: idTieuChi,
-          },
-        },
-        update: { trong_so: trongSo },
-        create: {
-          id: `P2${config.id_chuc_vu}${String(i + 1).padStart(2, "0")}`,
-          id_chuc_vu: config.id_chuc_vu,
-          id_tieu_chi: idTieuChi,
-          trong_so: trongSo,
-        },
-      });
-    }
-  }
-
   // 1.4 Tạo phòng ban
   console.log("   ├─ Tạo phòng ban...");
-  const tieuChiP2TheoNhomChucDanh = [
-    { id_nhom_chuc_danh: "NCD_BGĐ", weights: [["TC_P2_01", 20], ["TC_P2_02", 15], ["TC_P2_03", 20], ["TC_P2_04", 15], ["TC_P2_05", 10], ["TC_P2_06", 20]] },
-    { id_nhom_chuc_danh: "NCD_IT", weights: [["TC_P2_01", 35], ["TC_P2_02", 25], ["TC_P2_03", 20], ["TC_P2_04", 10], ["TC_P2_05", 10]] },
-    { id_nhom_chuc_danh: "NCD_HCNS", weights: [["TC_P2_01", 25], ["TC_P2_02", 25], ["TC_P2_03", 15], ["TC_P2_04", 25], ["TC_P2_05", 10]] },
-    { id_nhom_chuc_danh: "NCD_TC", weights: [["TC_P2_01", 30], ["TC_P2_02", 25], ["TC_P2_03", 20], ["TC_P2_04", 10], ["TC_P2_05", 10], ["TC_P2_06", 5]] },
-    { id_nhom_chuc_danh: "NCD_KD", weights: [["TC_P2_01", 25], ["TC_P2_02", 20], ["TC_P2_03", 15], ["TC_P2_04", 25], ["TC_P2_05", 15]] },
-    { id_nhom_chuc_danh: "NCD_CH", weights: [["TC_P2_01", 25], ["TC_P2_02", 25], ["TC_P2_03", 15], ["TC_P2_04", 20], ["TC_P2_05", 10], ["TC_P2_06", 5]] },
-  ] as const;
-
-  console.log("   Tao cau hinh tieu chi P2 theo nhom chuc danh...");
-  for (const config of tieuChiP2TheoNhomChucDanh) {
-    for (let i = 0; i < config.weights.length; i++) {
-      const [idTieuChi, trongSo] = config.weights[i];
-      await prisma.cau_hinh_tieu_chi_nhom_chuc_danh.upsert({
-        where: {
-          id_nhom_chuc_danh_id_tieu_chi: {
-            id_nhom_chuc_danh: config.id_nhom_chuc_danh,
-            id_tieu_chi: idTieuChi,
-          },
-        },
-        update: { trong_so: trongSo },
-        create: {
-          id: `P2G${config.id_nhom_chuc_danh.replace(/[^A-Z0-9]/g, "").slice(-5)}${String(i + 1).padStart(2, "0")}`.slice(0, 20),
-          id_nhom_chuc_danh: config.id_nhom_chuc_danh,
-          id_tieu_chi: idTieuChi,
-          trong_so: trongSo,
-        },
-      });
-    }
-  }
-
   await prisma.phong_ban.createMany({
     data: [
       {
@@ -955,6 +888,58 @@ async function main() {
     ],
     skipDuplicates: true,
   });
+
+  // 1.3b Tạo khung năng lực (phòng ban x chức vụ) từ trọng số tiêu chí P2 theo chức vụ
+  console.log("   ├─ Tạo khung năng lực theo phòng ban + chức vụ...");
+  const khungNangLucPairs = [
+    { id_pb: "BGĐ", id_chuc_vu: "GD" },
+    { id_pb: "BGĐ", id_chuc_vu: "PGD" },
+    { id_pb: "HCNS", id_chuc_vu: "TP" },
+    { id_pb: "KT", id_chuc_vu: "TP" },
+    { id_pb: "KD", id_chuc_vu: "TP" },
+    { id_pb: "IT", id_chuc_vu: "TP" },
+    { id_pb: "HCNS", id_chuc_vu: "PP" },
+    { id_pb: "IT", id_chuc_vu: "PP" },
+    { id_pb: "KT", id_chuc_vu: "KT" },
+    { id_pb: "KT", id_chuc_vu: "KTV" },
+    { id_pb: "HCNS", id_chuc_vu: "NS" },
+    { id_pb: "HCNS", id_chuc_vu: "HC" },
+    { id_pb: "IT", id_chuc_vu: "IT" },
+    { id_pb: "KD", id_chuc_vu: "KD" },
+    { id_pb: "MK", id_chuc_vu: "MK" },
+    { id_pb: "HCNS", id_chuc_vu: "NV" },
+    { id_pb: "KD", id_chuc_vu: "NV" },
+  ] as const;
+  const tieuChiTheoChucVuMap = new Map(
+    tieuChiP2TheoChucVu.map((config) => [config.id_chuc_vu, config.weights]),
+  );
+  for (const pair of khungNangLucPairs) {
+    const weights = tieuChiTheoChucVuMap.get(pair.id_chuc_vu) || [];
+    const idKhung = `KNL${pair.id_pb}${pair.id_chuc_vu}`.replace(/[^A-Za-z0-9]/g, "").slice(0, 15);
+    await prisma.khung_nang_luc.upsert({
+      where: { id_pb_id_chuc_vu: { id_pb: pair.id_pb, id_chuc_vu: pair.id_chuc_vu } },
+      update: {},
+      create: {
+        id: idKhung,
+        id_pb: pair.id_pb,
+        id_chuc_vu: pair.id_chuc_vu,
+        trang_thai: "hoat_dong",
+      },
+    });
+    for (let i = 0; i < weights.length; i++) {
+      const [idTieuChi, trongSo] = weights[i];
+      await prisma.chi_tiet_khung_nang_luc.upsert({
+        where: { id_khung_id_tieu_chi: { id_khung: idKhung, id_tieu_chi: idTieuChi } },
+        update: { trong_so: trongSo },
+        create: {
+          id: `${idKhung}${String(i + 1).padStart(2, "0")}`.slice(0, 20),
+          id_khung: idKhung,
+          id_tieu_chi: idTieuChi,
+          trong_so: trongSo,
+        },
+      });
+    }
+  }
 
   // 1.3 Tạo loại quyết định nhân sự
   console.log("   ├─ Tạo loại quyết định nhân sự...");
@@ -1224,7 +1209,7 @@ async function main() {
     skipDuplicates: true,
   });
 
-  // 1.11 Tạo bậc thuế TNCN
+  // 1.11 Tạo bậc thuế TNCN (Biểu thuế lũy tiến 5 bậc, áp dụng từ 2026-01-01)
   console.log("   ├─ Tạo bậc thuế TNCN...");
   await prisma.bac_thue_tncn.createMany({
     data: [
@@ -1232,72 +1217,56 @@ async function main() {
         id_bac_thue: "B1",
         ten_bac_thue: "Bậc 1",
         thu_nhap_tu: 0,
-        thu_nhap_den: 5000000,
+        thu_nhap_den: 10000000,
         phan_tram_thue: 5,
-        ngay_ap_dung: new Date("2025-01-01"),
+        ngay_ap_dung: new Date("2026-01-01"),
       },
       {
         id_bac_thue: "B2",
         ten_bac_thue: "Bậc 2",
-        thu_nhap_tu: 5000000,
-        thu_nhap_den: 10000000,
+        thu_nhap_tu: 10000000,
+        thu_nhap_den: 20000000,
         phan_tram_thue: 10,
-        ngay_ap_dung: new Date("2025-01-01"),
+        ngay_ap_dung: new Date("2026-01-01"),
       },
       {
         id_bac_thue: "B3",
         ten_bac_thue: "Bậc 3",
-        thu_nhap_tu: 10000000,
-        thu_nhap_den: 18000000,
-        phan_tram_thue: 15,
-        ngay_ap_dung: new Date("2025-01-01"),
+        thu_nhap_tu: 20000000,
+        thu_nhap_den: 50000000,
+        phan_tram_thue: 20,
+        ngay_ap_dung: new Date("2026-01-01"),
       },
       {
         id_bac_thue: "B4",
         ten_bac_thue: "Bậc 4",
-        thu_nhap_tu: 18000000,
-        thu_nhap_den: 32000000,
-        phan_tram_thue: 20,
-        ngay_ap_dung: new Date("2025-01-01"),
+        thu_nhap_tu: 50000000,
+        thu_nhap_den: 100000000,
+        phan_tram_thue: 30,
+        ngay_ap_dung: new Date("2026-01-01"),
       },
       {
         id_bac_thue: "B5",
         ten_bac_thue: "Bậc 5",
-        thu_nhap_tu: 32000000,
-        thu_nhap_den: 52000000,
-        phan_tram_thue: 25,
-        ngay_ap_dung: new Date("2025-01-01"),
-      },
-      {
-        id_bac_thue: "B6",
-        ten_bac_thue: "Bậc 6",
-        thu_nhap_tu: 52000000,
-        thu_nhap_den: 80000000,
-        phan_tram_thue: 30,
-        ngay_ap_dung: new Date("2025-01-01"),
-      },
-      {
-        id_bac_thue: "B7",
-        ten_bac_thue: "Bậc 7",
-        thu_nhap_tu: 80000000,
+        thu_nhap_tu: 100000000,
         thu_nhap_den: 999999999,
         phan_tram_thue: 35,
-        ngay_ap_dung: new Date("2025-01-01"),
+        ngay_ap_dung: new Date("2026-01-01"),
       },
     ],
     skipDuplicates: true,
   });
 
-  // 1.12 Tạo giảm trừ gia cảnh
+  // 1.12 Tạo giảm trừ gia cảnh (mức mới áp dụng từ 2026-01-01)
   console.log("   ├─ Tạo giảm trừ gia cảnh...");
   await prisma.giam_tru_gia_canh.upsert({
-    where: { id_giam_tru: "GT2025" },
+    where: { id_giam_tru: "GT2026" },
     update: {},
     create: {
-      id_giam_tru: "GT2025",
-      giam_tru_ban_than: 11000000,
-      giam_tru_nguoi_phu_thuoc: 4400000,
-      ngay_ap_dung: new Date("2025-01-01"),
+      id_giam_tru: "GT2026",
+      giam_tru_ban_than: 15500000,
+      giam_tru_nguoi_phu_thuoc: 6200000,
+      ngay_ap_dung: new Date("2026-01-01"),
     },
   });
 
@@ -1487,14 +1456,6 @@ async function main() {
         trang_thai: "HOAT_DONG",
       },
       {
-        id_loai_nghi: "NP_TANG",
-        ten_loai: "Nghỉ tang sự",
-        ma_loai: "TANG_SU",
-        huong_luong: true,
-        mo_ta: "Nghỉ việc riêng khi có tang sự",
-        trang_thai: "HOAT_DONG",
-      },
-      {
         id_loai_nghi: "NP_KL",
         ten_loai: "Nghỉ không lương",
         ma_loai: "KHONG_LUONG",
@@ -1502,16 +1463,16 @@ async function main() {
         mo_ta: "Nghỉ không tính lương",
         trang_thai: "HOAT_DONG",
       },
-      {
-        id_loai_nghi: "NP_HOC",
-        ten_loai: "Nghỉ học tập",
-        ma_loai: "HOC_TAP",
-        huong_luong: true,
-        mo_ta: "Nghỉ tham gia các khóa đào tạo",
-        trang_thai: "HOAT_DONG",
-      },
     ],
     skipDuplicates: true,
+  });
+
+  // Business: chỉ giữ 4 loại nghỉ phép ở trên. Các loại cũ (tang sự, học tập, việc riêng,
+  // dưỡng sức) có thể còn tồn tại từ lần seed trước — createMany({skipDuplicates}) không tự
+  // xoá/deactivate các dòng đã có, nên phải tắt tường minh để không hiển thị lại cho nhân viên.
+  await prisma.loai_nghi_phep.updateMany({
+    where: { id_loai_nghi: { in: ["NP_TANG", "NP_HOC", "NP_VR", "NP_DS_OM", "NP_DS_TS"] } },
+    data: { trang_thai: "NGUNG_HOAT_DONG" },
   });
 
   // 1.17 Tạo đối tượng nghỉ phép
@@ -1524,14 +1485,6 @@ async function main() {
         ma_doi_tuong: "THAI_SAN",
         ten_doi_tuong: "Đối tượng thai sản",
         mo_ta: "Áp dụng cho nhân viên nghỉ thai sản",
-        trang_thai: "HOAT_DONG",
-      },
-      {
-        id_doi_tuong_nghi: "DT_TANG",
-        id_loai_nghi: "NP_TANG",
-        ma_doi_tuong: "TANG_SU",
-        ten_doi_tuong: "Đối tượng tang sự",
-        mo_ta: "Áp dụng cho nhân viên có tang sự trong gia đình",
         trang_thai: "HOAT_DONG",
       },
       {
@@ -1578,25 +1531,6 @@ async function main() {
         ngay_ap_dung: new Date("2025-01-01"),
         trang_thai: "AP_DUNG",
       },
-      {
-        id_chinh_sach: "CSNP004",
-        id_loai_nghi: "NP_TANG",
-        nam: 2025,
-        doi_tuong_ap_dung: "DOI_TUONG",
-        id_doi_tuong_nghi: "DT_TANG",
-        so_ngay: 3,
-        ngay_ap_dung: new Date("2025-01-01"),
-        trang_thai: "AP_DUNG",
-      },
-      {
-        id_chinh_sach: "CSNP005",
-        id_loai_nghi: "NP_HOC",
-        nam: 2025,
-        doi_tuong_ap_dung: "TOAN_CONG_TY",
-        so_ngay: 5,
-        ngay_ap_dung: new Date("2025-01-01"),
-        trang_thai: "AP_DUNG",
-      },
     ],
     skipDuplicates: true,
   });
@@ -1629,25 +1563,6 @@ async function main() {
         nam: 2026,
         doi_tuong_ap_dung: "TOAN_CONG_TY",
         so_ngay: 30,
-        ngay_ap_dung: new Date("2026-01-01"),
-        trang_thai: "AP_DUNG",
-      },
-      {
-        id_chinh_sach: "CSNP26_004",
-        id_loai_nghi: "NP_TANG",
-        nam: 2026,
-        doi_tuong_ap_dung: "DOI_TUONG",
-        id_doi_tuong_nghi: "DT_TANG",
-        so_ngay: 3,
-        ngay_ap_dung: new Date("2026-01-01"),
-        trang_thai: "AP_DUNG",
-      },
-      {
-        id_chinh_sach: "CSNP26_005",
-        id_loai_nghi: "NP_HOC",
-        nam: 2026,
-        doi_tuong_ap_dung: "TOAN_CONG_TY",
-        so_ngay: 5,
         ngay_ap_dung: new Date("2026-01-01"),
         trang_thai: "AP_DUNG",
       },
@@ -1865,7 +1780,6 @@ async function main() {
     { ten_vai_tro: "admin" },
     { ten_vai_tro: "giám đốc" },
     { ten_vai_tro: "trưởng phòng" },
-    { ten_vai_tro: "kế toán" },
     { ten_vai_tro: "hr" },
     { ten_vai_tro: "nhân viên" },
   ];
@@ -2066,21 +1980,55 @@ async function main() {
   }
 
   // ============================================
-  // BƯỚC 5: PHIẾU ĐÁNH GIÁ P2
+  // BƯỚC 5: PHIẾU ĐÁNH GIÁ NĂNG LỰC (P2)
   // ============================================
-  console.log("\n📌 5. TẠO PHIẾU ĐÁNH GIÁ P2...");
+  console.log("\n📌 5. TẠO KỲ VÀ PHIẾU ĐÁNH GIÁ NĂNG LỰC (P2)...");
 
-  const p2ConfigsByPosition = await prisma.chuc_vu.findMany({
-    include: {
-      cau_hinh_tieu_chi_chuc_vu: {
-        include: { tieu_chi: true },
-        orderBy: { id_tieu_chi: "asc" },
+  const danhMucTieuChiIds = ["TC_P2_01", "TC_P2_02", "TC_P2_03", "TC_P2_04", "TC_P2_05", "TC_P2_06"];
+  await prisma.mau_danh_gia_nang_luc.upsert({
+    where: { id: "MAU_MACDINH" },
+    update: {},
+    create: {
+      id: "MAU_MACDINH",
+      ten_mau: "Mau danh gia nang luc mac dinh",
+      mo_ta: "Mau dung chung cho ky danh gia nang luc; trong so tieu chi thuc te lay theo khung_nang_luc cua tung phong ban + chuc vu",
+      yeu_cau_nhan_xet_quan_ly: false,
+      trang_thai: "hoat_dong",
+      chi_tiet: {
+        create: danhMucTieuChiIds.map((id, index) => ({
+          id: `CTM${String(index + 1).padStart(2, "0")}`,
+          id_tieu_chi: id,
+          trong_so: Number((100 / danhMucTieuChiIds.length).toFixed(2)),
+        })),
       },
     },
   });
-  const p2ConfigMap = new Map(
-    p2ConfigsByPosition.map((item) => [item.id_chuc_vu, item]),
+
+  const kyDanhGiaNangLuc = await prisma.ky_danh_gia_nang_luc.upsert({
+    where: { id: "KY_NL_2026Q1" },
+    update: {},
+    create: {
+      id: "KY_NL_2026Q1",
+      ma_ky: "NL-2026-Q1",
+      ten_ky: "Danh gia nang luc Q1/2026",
+      loai_ky: "QUY",
+      ngay_bat_dau: new Date("2026-01-01"),
+      ngay_ket_thuc: new Date("2026-03-31"),
+      id_mau: "MAU_MACDINH",
+      trang_thai: "LOCKED",
+      cccd_nguoi_tao: null,
+    },
+  });
+
+  const khungByPair = new Map(
+    (
+      await prisma.khung_nang_luc.findMany({
+        include: { chi_tiet: { include: { tieu_chi: true }, orderBy: { id_tieu_chi: "asc" } } },
+      })
+    ).map((item) => [`${item.id_pb}:${item.id_chuc_vu}`, item]),
   );
+  const chucVuByIdForP2 = await prisma.chuc_vu.findMany();
+  const luongP2ToiDaMap = new Map(chucVuByIdForP2.map((cv) => [cv.id_chuc_vu, Number(cv.luong_p2_toi_da || 0)]));
   const generalManager =
     employees.find((emp) => emp.profile.chuc_vu_id === "GD") || employees[0];
 
@@ -2093,15 +2041,15 @@ async function main() {
           candidate.profile.is_manager &&
           candidate.profile.phong_ban_id === emp.profile.phong_ban_id,
       ) || generalManager;
-    const positionConfig = p2ConfigMap.get(emp.profile.chuc_vu_id);
-    const criteriaConfig = positionConfig?.cau_hinh_tieu_chi_chuc_vu || [];
+    const khung = khungByPair.get(`${emp.profile.phong_ban_id}:${emp.profile.chuc_vu_id}`);
+    const criteriaConfig = khung?.chi_tiet || [];
 
     if (criteriaConfig.length === 0) {
       continue;
     }
 
     const scoreSeed = [8, 7, 9, 8, 8, 9];
-    const details = criteriaConfig.map((criterion, index) => {
+    const details = criteriaConfig.map((criterion: any, index: number) => {
       const diemDat = scoreSeed[(i + index) % scoreSeed.length];
       return {
         criterion,
@@ -2109,12 +2057,12 @@ async function main() {
         diemTrongSo: (diemDat * Number(criterion.trong_so)) / 100,
       };
     });
-    const tongDiemNangLuc = Number(
-      details.reduce((sum, detail) => sum + detail.diemTrongSo, 0).toFixed(2),
+    const tongDiem = Number(
+      details.reduce((sum: number, detail: any) => sum + detail.diemTrongSo, 0).toFixed(2),
     );
-    const tyLeNangLuc = Number((tongDiemNangLuc / 10).toFixed(2));
-    const luongP2ToiDa = Number(positionConfig?.luong_p2_toi_da || 0);
-    const luongP2ThucNhan = Number((luongP2ToiDa * tyLeNangLuc).toFixed(2));
+    const tyLe = Number((tongDiem / 10).toFixed(2));
+    const luongP2ToiDa = luongP2ToiDaMap.get(emp.profile.chuc_vu_id) || 0;
+    const luongP2ThucNhan = Number((luongP2ToiDa * tyLe).toFixed(2));
     const idBangLuongCv = `BL_${emp.profile.chuc_vu_id}_${Number(
       emp.profile.bac_luong_id.replace("B", ""),
     )}`;
@@ -2123,32 +2071,38 @@ async function main() {
       select: { luong: true },
     });
     const luongP1 = Number(bangLuongP1?.luong || emp.profile.luong_co_ban);
-    const idPhieu = `P2_${String(i + 1).padStart(4, "0")}`;
+    const idPhieu = `PNL_${String(i + 1).padStart(4, "0")}`;
 
-    await prisma.phieu_danh_gia_p2.create({
+    await prisma.phieu_danh_gia_nang_luc.create({
       data: {
         id: idPhieu,
+        id_ky: kyDanhGiaNangLuc.id,
         cccd_nv: emp.cccd,
         cccd_manager: manager.cccd,
-        ky_danh_gia: "2026-Q1",
-        tong_diem_nang_luc: tongDiemNangLuc,
-        ty_le_nang_luc: tyLeNangLuc,
+        id_mau_snapshot: "MAU_MACDINH",
+        ten_mau_snapshot: "Mau danh gia nang luc mac dinh",
+        diem_cuoi_cung: tongDiem,
+        xep_loai: tongDiem >= 9 ? "XUAT_SAC" : tongDiem >= 8 ? "TOT" : "DAT",
         luong_p1_snapshot: luongP1,
         luong_p2_toi_da_snapshot: luongP2ToiDa,
         luong_p2_thuc_nhan: luongP2ThucNhan,
-        trang_thai: "APPROVED",
+        trang_thai: "LOCKED",
+        calculated_at: new Date("2026-04-01"),
+        published_at: new Date("2026-04-02"),
+        locked_at: new Date("2026-04-05"),
       },
     });
 
-    await prisma.chi_tiet_danh_gia_p2.createMany({
-      data: details.map((detail, detailIndex) => ({
-        id: `CTP2${String(i + 1).padStart(2, "0")}${String(detailIndex + 1).padStart(2, "0")}`,
+    await prisma.chi_tiet_phieu_danh_gia_nang_luc.createMany({
+      data: details.map((detail: any, detailIndex: number) => ({
+        id: `CTPNL${String(i + 1).padStart(2, "0")}${String(detailIndex + 1).padStart(2, "0")}`,
         id_phieu: idPhieu,
         id_tieu_chi: detail.criterion.id_tieu_chi,
         ten_tieu_chi_snapshot: detail.criterion.tieu_chi.ten_tieu_chi,
         trong_so_snapshot: detail.criterion.trong_so,
         diem_toi_da_snapshot: 10,
-        diem_dat: detail.diemDat,
+        diem_tu_danh_gia: detail.diemDat,
+        diem_quan_ly: detail.diemDat,
       })),
     });
   }
@@ -2339,7 +2293,7 @@ async function main() {
         tong_diem: tongDiem,
         he_so_kpi: heSoKpi,
         luong_p3_thuc_nhan: Number((luongP3ToiDa * heSoKpi).toFixed(2)),
-        trang_thai: "EVALUATED",
+        trang_thai: "LOCKED",
         evaluated_at: new Date("2026-04-30"),
       },
     });
@@ -2962,13 +2916,13 @@ async function main() {
   console.log(`📊 Tổng số nhóm chức danh: ${await prisma.nhom_chuc_danh.count()}`);
   console.log(`📊 Tổng số tiêu chí P2: ${await prisma.danh_muc_tieu_chi.count()}`);
   console.log(
-    `📊 Tổng số cấu hình tiêu chí P2: ${await prisma.cau_hinh_tieu_chi_chuc_vu.count()}`,
+    `📊 Tổng số khung năng lực (phòng ban x chức vụ): ${await prisma.khung_nang_luc.count()}`,
   );
   console.log(
-    `📊 Tổng số phiếu đánh giá P2: ${await prisma.phieu_danh_gia_p2.count()}`,
+    `📊 Tổng số phiếu đánh giá năng lực: ${await prisma.phieu_danh_gia_nang_luc.count()}`,
   );
   console.log(
-    `📊 Tổng số chi tiết đánh giá P2: ${await prisma.chi_tiet_danh_gia_p2.count()}`,
+    `📊 Tổng số chi tiết đánh giá năng lực: ${await prisma.chi_tiet_phieu_danh_gia_nang_luc.count()}`,
   );
   console.log(
     `📊 Tổng số bảng lương chức vụ: ${await prisma.bang_luong_chuc_vu.count()}`,

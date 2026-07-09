@@ -3,10 +3,6 @@ import { danhgiaMapper } from "../mapper/danhgiaMapper";
 import { danhgiaRepository } from "../repositories/danhgiaRepository";
 import { danhgiaValidation } from "../validations/danhgiaValidation";
 
-const p1CriteriaRemoved = async (..._args: any[]) => {
-  throw new Error("P1_CRITERIA_FLOW_REMOVED");
-};
-
 const roundMoney = (value: number) => Number(value.toFixed(2));
 
 const roundDecimal = (value: number, digits = 2) => Number(value.toFixed(digits));
@@ -573,22 +569,6 @@ const softDeleteCvuDanhGia = async (id: string) => {
 };
 
 export const danhgiaService = {
-  getAllNhom: p1CriteriaRemoved,
-  getNhomDetail: p1CriteriaRemoved,
-  createNhom: p1CriteriaRemoved,
-  updateNhom: p1CriteriaRemoved,
-  deleteNhom: p1CriteriaRemoved,
-  getAllTieuChi: p1CriteriaRemoved,
-  getTieuChiDetail: p1CriteriaRemoved,
-  createTieuChi: p1CriteriaRemoved,
-  updateTieuChi: p1CriteriaRemoved,
-  deleteTieuChi: p1CriteriaRemoved,
-  getAllCauHinhHeSo: p1CriteriaRemoved,
-  getCauHinhHeSoDetail: p1CriteriaRemoved,
-  createCauHinhHeSo: p1CriteriaRemoved,
-  updateCauHinhHeSo: p1CriteriaRemoved,
-  deleteCauHinhHeSo: p1CriteriaRemoved,
-  recalculateCauHinhHeSoDiemToiDa: p1CriteriaRemoved,
   getAllCauHinhLuong,
   getCauHinhLuongDetail,
   createCauHinhLuong,
@@ -599,7 +579,6 @@ export const danhgiaService = {
   buildP1Preview,
   createP1SalaryDraft,
   applyP1SalaryDraft,
-  getFormDanhGiaChucVu: p1CriteriaRemoved,
   getAllCvuDanhGia,
   getCvuDanhGiaDetail,
   createCvuDanhGia,

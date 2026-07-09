@@ -12,12 +12,10 @@ import {
   Row,
   Select,
   Space,
-  Statistic,
   Switch,
   Table,
   Tabs,
   Tag,
-  Typography,
   message,
 } from "antd";
 import {
@@ -26,13 +24,14 @@ import {
   EditOutlined,
   PlusOutlined,
   ReloadOutlined,
+  UnorderedListOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { useEffect, useMemo, useState } from "react";
 import { useTheme } from "../../context/giaodiencontext";
 import { LeaveAPI } from "../../services/api.nghiphep";
-
-const { Title, Text } = Typography;
+import PageHeader from "../../components/common/PageHeader";
+import StatTile from "../../components/common/StatTile";
 
 const dateToApi = (value?: dayjs.Dayjs) => (value ? value.format("DD/MM/YYYY") : undefined);
 
@@ -236,29 +235,20 @@ export default function ThietLapNghiPhep() {
     <div style={{ minHeight: "100vh", background: colors.page, padding: 24 }}>
       {contextHolder}
       <Space direction="vertical" size={18} style={{ width: "100%" }}>
-        <Card style={{ borderRadius: 22, border: `1px solid ${colors.border}`, background: colors.card }}>
-          <Row justify="space-between" align="middle" gutter={[16, 16]}>
-            <Col>
-              <Space size={14}>
-                <div style={{ width: 54, height: 54, borderRadius: 16, display: "grid", placeItems: "center", background: "#2563eb", color: "#fff", fontSize: 22 }}>
-                  <CalendarOutlined />
-                </div>
-                <Space direction="vertical" size={2}>
-                  <Title level={3} style={{ margin: 0, color: colors.text }}>Cấu hình nghỉ phép</Title>
-                  <Text style={{ color: colors.sub }}>Thiết lập loại nghỉ, đối tượng nghỉ đặc biệt và chính sách số ngày nghỉ theo năm.</Text>
-                </Space>
-              </Space>
-            </Col>
-            <Col>
-              <Button icon={<ReloadOutlined />} onClick={fetchData} style={{ borderRadius: 12 }}>Tải lại</Button>
-            </Col>
-          </Row>
-        </Card>
+        <PageHeader
+          isDark={isDark}
+          icon={<CalendarOutlined />}
+          title="Cấu hình nghỉ phép"
+          subtitle="Thiết lập loại nghỉ, đối tượng nghỉ đặc biệt và chính sách số ngày nghỉ theo năm."
+          extra={
+            <Button icon={<ReloadOutlined />} onClick={fetchData} style={{ borderRadius: 12 }}>Tải lại</Button>
+          }
+        />
 
         <Row gutter={[16, 16]}>
-          <Col xs={24} md={8}><Card style={{ borderRadius: 18, background: colors.card }}><Statistic title="Loại nghỉ" value={types.length} /></Card></Col>
-          <Col xs={24} md={8}><Card style={{ borderRadius: 18, background: colors.card }}><Statistic title="Đối tượng nghỉ" value={targets.length} /></Card></Col>
-          <Col xs={24} md={8}><Card style={{ borderRadius: 18, background: colors.card }}><Statistic title="Chính sách áp dụng" value={activePolicyCount} /></Card></Col>
+          <Col xs={24} md={8}><StatTile isDark={isDark} color="#2563eb" icon={<CalendarOutlined />} title="Loại nghỉ" value={types.length} /></Col>
+          <Col xs={24} md={8}><StatTile isDark={isDark} color="#0d9488" icon={<UnorderedListOutlined />} title="Đối tượng nghỉ" value={targets.length} /></Col>
+          <Col xs={24} md={8}><StatTile isDark={isDark} color="#16a34a" icon={<PlusOutlined />} title="Chính sách áp dụng" value={activePolicyCount} /></Col>
         </Row>
 
         <Card style={{ borderRadius: 22, border: `1px solid ${colors.border}`, background: colors.card }}>

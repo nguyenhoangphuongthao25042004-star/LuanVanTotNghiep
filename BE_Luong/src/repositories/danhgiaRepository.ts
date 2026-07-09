@@ -1,9 +1,5 @@
 import { prisma } from "../config/prisma";
 
-const removedP1CriteriaFlow = async () => {
-  throw new Error("P1_CRITERIA_FLOW_REMOVED");
-};
-
 const p1SalaryInclude = {
   chuc_vu: true,
   cau_hinh_luong: true,
@@ -214,28 +210,6 @@ const softDeleteCvuDanhGia = async (id: string) => {
 };
 
 export const danhgiaRepository = {
-  getAllNhom: removedP1CriteriaFlow,
-  getNhomById: removedP1CriteriaFlow,
-  createNhom: removedP1CriteriaFlow,
-  updateNhom: removedP1CriteriaFlow,
-  deleteNhom: removedP1CriteriaFlow,
-  getAllTieuChi: removedP1CriteriaFlow,
-  getTieuChiById: removedP1CriteriaFlow,
-  getTieuChiByIds: removedP1CriteriaFlow,
-  getTieuChiByCodeLevel: removedP1CriteriaFlow,
-  createTieuChi: removedP1CriteriaFlow,
-  updateTieuChi: removedP1CriteriaFlow,
-  syncTieuChiUsage: removedP1CriteriaFlow,
-  getCvuDanhGiaIdsUsingTieuChi: removedP1CriteriaFlow,
-  deleteTieuChi: removedP1CriteriaFlow,
-  getMaxDiemByTieuChi: removedP1CriteriaFlow,
-  getAllCauHinhHeSo: removedP1CriteriaFlow,
-  getCauHinhHeSoById: removedP1CriteriaFlow,
-  getActiveCauHinhHeSo: removedP1CriteriaFlow,
-  createCauHinhHeSo: removedP1CriteriaFlow,
-  updateCauHinhHeSo: removedP1CriteriaFlow,
-  updateAllCauHinhHeSoDiemToiDa: removedP1CriteriaFlow,
-  deleteCauHinhHeSo: removedP1CriteriaFlow,
   getAllCauHinhLuong,
   getCauHinhLuongById,
   getActiveCauHinhLuong,

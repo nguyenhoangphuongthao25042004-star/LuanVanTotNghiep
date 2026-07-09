@@ -1,6 +1,7 @@
 import { dexuatthuongphatMapper } from "../../mapper/thuong_phat_map/dexuatthuongphatMapper";
 import { dexuatthuongphatRepository } from "../../repositories/thuong_phat_repo/dexuatthuongphatRepository";
 import { dexuatthuongphatValidation } from "../../validations/thuong_phat_valida/dexuatthuongphatValidation";
+import { tonghopthunhapRepository } from "../../repositories/tonghopthunhapRepository";
 
 const currentNhanSu = (employee: any) => employee?.quyet_dinh_nhan_su?.[0];
 const generateId = (prefix: string, count: number, length = 18) =>
@@ -173,6 +174,33 @@ const directorApproveAndApply = async (id: string, body: any = {}, user: any = {
     },
     decisions,
   );
+
+  // Business: thuong/phat da duyet phai chay vao bang luong cuoi thang — tu dong dua vao
+  // tong_hop_thu_nhap cua thang hieu luc (tao container DRAFT neu chua co). Neu thang do
+  // da PUBLICIZED/LOCKED thi bo qua (khong sua du lieu da chot), HR se can nhap bu thu cong.
+  for (const decision of decisions) {
+    const detail = proposal.chi_tiet.find((item: any) => item.id_chi_tiet === decision.id_chi_tiet);
+    const ngayHieuLuc: Date = decision.data.ngay_hieu_luc;
+    const thang = ngayHieuLuc.getMonth() + 1;
+    const nam = ngayHieuLuc.getFullYear();
+    await tonghopthunhapRepository.addApprovedThuongPhat({
+      thang,
+      nam,
+      idTongHopMacDinh: `THTN${nam}${String(thang).padStart(2, "0")}`,
+      tenDanhSachMacDinh: `Tong hop thu nhap thang ${thang}/${nam}`,
+      cccdHrTao: user.cccd || null,
+      chiTiet: {
+        id_chi_tiet: `CTTP${decision.data.id_qd_tp}`.slice(0, 22),
+        cccd_nv: decision.data.cccd_nv,
+        nhom_du_lieu: decision.data.loai_ap_dung === "PHAT" ? "PHAT" : "THUONG",
+        id_nguon: decision.data.id_qd_tp,
+        ten_khoan: detail?.muc_thuong_phat?.ten_muc || (decision.data.loai_ap_dung === "PHAT" ? "Phat" : "Thuong"),
+        so_tien: Number(decision.data.gia_tri_ap_dung),
+        co_tinh_thue: Boolean(decision.data.co_tinh_thue),
+      },
+    });
+  }
+
   return dexuatthuongphatMapper.toResponse(data);
 };
 

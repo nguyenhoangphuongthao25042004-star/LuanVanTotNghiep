@@ -26,4 +26,5 @@ const assertDateRangeNotClosed = async (fromInput: Date | string, toInput: Date 
 
 export const chamcongPeriodGuard = {
   assertDateRangeNotClosed,
+  monthKeysBetween,
 };

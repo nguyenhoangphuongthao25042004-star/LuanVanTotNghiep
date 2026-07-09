@@ -119,6 +119,33 @@ const createLog = async (req: AuthRequest, res: Response) => {
   }
 };
 
+const hrCreateManualLog = async (req: AuthRequest, res: Response) => {
+  try {
+    const data = await chamcongService.hrCreateManualLog(req.body, req.user);
+    return res.status(201).json({ success: true, message: "Da ghi nhan cham cong thu cong", data });
+  } catch (error: any) {
+    return handleError(res, error);
+  }
+};
+
+const importLogs = async (req: AuthRequest, res: Response) => {
+  try {
+    const data = await chamcongService.importLogs(req.body, req.user);
+    return res.status(201).json({ success: true, message: "Da import du lieu cham cong", data });
+  } catch (error: any) {
+    return handleError(res, error);
+  }
+};
+
+const hrAdjustNgayCongBatch = async (req: AuthRequest, res: Response) => {
+  try {
+    const data = await chamcongService.hrAdjustNgayCongBatch(req.body, req.user);
+    return res.status(200).json({ success: true, message: "Da xu ly dieu chinh cong hang loat", data });
+  } catch (error: any) {
+    return handleError(res, error);
+  }
+};
+
 const createNgoaiLe = async (req: AuthRequest, res: Response) => {
   try {
     const data = await chamcongService.createNgoaiLe(req.body, req.user);
@@ -137,27 +164,9 @@ const confirmEmployee = async (req: AuthRequest, res: Response) => {
   }
 };
 
-const createDispute = async (req: AuthRequest, res: Response) => {
-  try {
-    const data = await chamcongService.createDispute(String(req.params.id), req.body, req.user);
-    return res.status(201).json({ success: true, message: "Da gui phan anh cham cong cho truong phong", data });
-  } catch (error: any) {
-    return handleError(res, error);
-  }
-};
-
 const getManagerDetails = async (req: AuthRequest, res: Response) => {
   try {
     const data = await chamcongService.getManagerDetails(req.user, req.query);
-    return res.status(200).json({ success: true, data });
-  } catch (error: any) {
-    return handleError(res, error);
-  }
-};
-
-const getManagerDisputes = async (req: AuthRequest, res: Response) => {
-  try {
-    const data = await chamcongService.getManagerDisputes(req.user, req.query);
     return res.status(200).json({ success: true, data });
   } catch (error: any) {
     return handleError(res, error);
@@ -177,15 +186,6 @@ const resolveNgoaiLe = async (req: AuthRequest, res: Response) => {
   try {
     const data = await chamcongService.resolveNgoaiLe(String(req.params.id), req.body, req.user);
     return res.status(200).json({ success: true, message: "Da xu ly ngoai le cham cong", data });
-  } catch (error: any) {
-    return handleError(res, error);
-  }
-};
-
-const resolveDispute = async (req: AuthRequest, res: Response) => {
-  try {
-    const data = await chamcongService.resolveDispute(String(req.params.id), req.body, req.user);
-    return res.status(200).json({ success: true, message: "Da xu ly phan anh cham cong", data });
   } catch (error: any) {
     return handleError(res, error);
   }
@@ -362,16 +362,16 @@ export const chamcongController = {
   getMyMonthlyAttendance,
   getMyLogs,
   createLog,
+  hrCreateManualLog,
+  importLogs,
+  hrAdjustNgayCongBatch,
   createNgoaiLe,
   confirmEmployee,
-  createDispute,
   getManagerDetails,
-  getManagerDisputes,
   getManagerNgoaiLe,
   getManagerDonOt,
   getBoardDonOt,
   resolveNgoaiLe,
-  resolveDispute,
   managerLockDepartment,
   createOt,
   getMyDonOt,

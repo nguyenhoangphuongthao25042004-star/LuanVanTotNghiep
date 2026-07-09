@@ -45,8 +45,7 @@ const SideBarMenu = (
   const labelByPath: Record<string, string> = {
     "/dashboard/emp": "Trang ch\u1ee7",
     "/dashboard/emp/profile": "Th\u00f4ng tin c\u00e1 nh\u00e2n",
-    "/dashboard/emp/payslips": "Phi\u1ebfu l\u01b0\u01a1ng t\u1ea1m",
-    "/dashboard/emp/payslips-official": "Phi\u1ebfu l\u01b0\u01a1ng ch\u00ednh th\u1ee9c",
+    "/dashboard/emp/payslips": "B\u1ea3ng l\u01b0\u01a1ng c\u1ee7a t\u00f4i",
     "/dashboard/emp/income-summary": "Th\u01b0\u1edfng / ph\u1ea1t / ph\u1ee5 c\u1ea5p",
     "/dashboard/emp/p3-kpi": "KPI P3 c\u1ee7a t\u00f4i",
     "/dashboard/emp/attendances": "B\u1ea3ng c\u00f4ng",

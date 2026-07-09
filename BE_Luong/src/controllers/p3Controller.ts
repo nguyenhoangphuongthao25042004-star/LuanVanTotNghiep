@@ -8,34 +8,21 @@ const handleError = (res: Response, error: any) => {
     NOT_FOUND: { status: 404, message: "Khong tim thay du lieu P3" },
     DUPLICATE_ID: { status: 400, message: "Ma da ton tai" },
     DUPLICATE_NAME: { status: 400, message: "Ten da ton tai" },
-    P3_KHUNG_REMOVED: { status: 400, message: "P3 khong con dung khung KPI do HR tao; truong phong tao KPI truc tiep cho tung nhan vien" },
-    DUPLICATE_KHUNG: { status: 400, message: "Phong ban da co khung KPI P3 trong quy nay" },
     DUPLICATE_GAN_KPI: { status: 400, message: "Nhan vien da duoc gan KPI P3 trong thang nay" },
     PHONG_BAN_NOT_FOUND: { status: 400, message: "Phong ban khong ton tai" },
     KPI_NOT_FOUND: { status: 400, message: "KPI khong ton tai hoac khong ap dung" },
-    KHUNG_KPI_NOT_FOUND: { status: 400, message: "Khung KPI khong ton tai hoac khong ap dung" },
-    KHUNG_KPI_MONTH_MISMATCH: { status: 400, message: "Thang gan KPI khong thuoc quy cua khung KPI" },
     NHAN_VIEN_NOT_FOUND: { status: 400, message: "Nhan vien khong ton tai" },
     MANAGER_NOT_FOUND: { status: 400, message: "Truong phong khong ton tai" },
     NHOM_CHUC_DANH_NOT_FOUND: { status: 400, message: "Nhom chuc danh khong ton tai" },
-    NHAN_VIEN_KHONG_THUOC_PHONG_BAN_KPI: {
-      status: 400,
-      message: "Nhan vien khong thuoc phong ban cua truong phong",
-    },
-    KPI_TARGET_INCOMPLETE: { status: 400, message: "Can gan target cho day du KPI cua nhan vien" },
     KPI_WEIGHT_INVALID: { status: 400, message: "Tong trong so KPI phai bang 100" },
     SCORE_INCOMPLETE: { status: 400, message: "Can cham day du KPI cua nhan vien" },
     HE_SO_NOT_FOUND: { status: 400, message: "Khong tim thay he so KPI phu hop voi tong diem" },
     KPI_LOCKED: { status: 400, message: "Bang KPI da nop/duyet/cham nen khong duoc sua" },
-    KPI_NOT_EFFECTIVE: { status: 400, message: "Bang KPI chua duoc duyet nen chua co hieu luc de cham" },
+    KPI_NOT_EFFECTIVE: { status: 400, message: "Bang KPI chua duoc Giam doc duyet nen chua co hieu luc de cham" },
     INVALID_STATUS: { status: 400, message: "Trang thai khong hop le cho thao tac nay" },
     P3_MANAGER_SCOPE_DENIED: {
       status: 403,
       message: "Truong phong chi duoc cham KPI nhan vien thuoc phong ban cua minh",
-    },
-    P3_HR_FINAL_ONLY: {
-      status: 403,
-      message: "HR chi duoc xem ket qua P3 cuoi cung sau khi Ban Giam Doc da duyet",
     },
     P3_EMPLOYEE_SCOPE_DENIED: {
       status: 403,
@@ -43,9 +30,8 @@ const handleError = (res: Response, error: any) => {
     },
     P3_KPI_NOT_VISIBLE_TO_EMPLOYEE: {
       status: 403,
-      message: "Nhan vien chi duoc xem KPI sau khi Ban Giam Doc da duyet",
+      message: "Nhan vien chi duoc xem KPI sau khi Giam doc da duyet",
     },
-    P3_FEEDBACK_OPEN: { status: 400, message: "Con phan hoi KPI cua nhan vien chua xu ly" },
     PHAN_HOI_NOT_FOUND: { status: 404, message: "Khong tim thay phan hoi KPI" },
     NOI_DUNG_REQUIRED: { status: 400, message: "Can nhap noi dung phan hoi" },
     NOT_DELETE: { status: 400, message: "Khong the xoa vi du lieu dang duoc su dung" },
@@ -128,24 +114,6 @@ const deleteKpi = async (req: Request<{ id: string }>, res: Response) => {
   }
 };
 
-const getAllKhung = async (req: Request, res: Response) => {
-  try {
-    const data = await p3Service.getAllKhung(req.query);
-    return res.status(200).json({ success: true, data });
-  } catch (error: any) {
-    return handleError(res, error);
-  }
-};
-
-const getKhungDetail = async (req: Request<{ id: string }>, res: Response) => {
-  try {
-    const data = await p3Service.getKhungDetail(req.params.id);
-    return res.status(200).json({ success: true, data });
-  } catch (error: any) {
-    return handleError(res, error);
-  }
-};
-
 const getFormGanKpi = async (req: AuthRequest & Request<{ cccd_nv: string }>, res: Response) => {
   try {
     const data = await p3Service.getFormGanKpi(req.params.cccd_nv, req.query, req.user);
@@ -155,32 +123,6 @@ const getFormGanKpi = async (req: AuthRequest & Request<{ cccd_nv: string }>, re
   }
 };
 
-const createKhung = async (req: AuthRequest, res: Response) => {
-  try {
-    const data = await p3Service.createKhung(req.body, req.user);
-    return res.status(201).json({ success: true, message: "Tao khung KPI P3 thanh cong", data });
-  } catch (error: any) {
-    return handleError(res, error);
-  }
-};
-
-const updateKhung = async (req: Request<{ id: string }>, res: Response) => {
-  try {
-    const data = await p3Service.updateKhung(req.params.id, req.body);
-    return res.status(200).json({ success: true, message: "Cap nhat khung KPI P3 thanh cong", data });
-  } catch (error: any) {
-    return handleError(res, error);
-  }
-};
-
-const deleteKhung = async (req: Request<{ id: string }>, res: Response) => {
-  try {
-    await p3Service.deleteKhung(req.params.id);
-    return res.status(200).json({ success: true, message: "Xoa khung KPI P3 thanh cong" });
-  } catch (error: any) {
-    return handleError(res, error);
-  }
-};
 
 const getAllGanKpi = async (req: AuthRequest, res: Response) => {
   try {
@@ -308,15 +250,6 @@ const resolveEmployeeFeedback = async (req: AuthRequest & Request<{ id: string }
   }
 };
 
-const lockDepartmentKpi = async (req: AuthRequest & Request<{ id: string }>, res: Response) => {
-  try {
-    const data = await p3Service.lockDepartmentKpi(req.params.id, req.user);
-    return res.status(200).json({ success: true, message: "Da chot KPI phong ban", data });
-  } catch (error: any) {
-    return handleError(res, error);
-  }
-};
-
 const getLichSuNhanVien = async (req: AuthRequest & Request<{ cccd_nv: string }>, res: Response) => {
   try {
     const data = await p3Service.getLichSuNhanVien(req.params.cccd_nv, req.user);
@@ -353,12 +286,7 @@ export const p3Controller = {
   createKpi,
   updateKpi,
   deleteKpi,
-  getAllKhung,
-  getKhungDetail,
   getFormGanKpi,
-  createKhung,
-  updateKhung,
-  deleteKhung,
   getAllGanKpi,
   getGanKpiDetail,
   createGanKpi,
@@ -373,7 +301,6 @@ export const p3Controller = {
   evaluateGanKpi,
   createEmployeeFeedback,
   resolveEmployeeFeedback,
-  lockDepartmentKpi,
   getLichSuNhanVien,
   getBaoCaoCuoiThang,
   updateNhomChucDanhP3,

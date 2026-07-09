@@ -1,12 +1,16 @@
-import { CheckOutlined, CloseOutlined, PlusOutlined, ReloadOutlined, SearchOutlined } from "@ant-design/icons";
+import { CheckOutlined, ClockCircleOutlined, CloseOutlined, ExclamationCircleOutlined, FileTextOutlined, PlusOutlined, ReloadOutlined, SearchOutlined, TeamOutlined } from "@ant-design/icons";
 import { Alert, Button, Card, Col, DatePicker, Descriptions, Drawer, Empty, Form, Input, Modal, Row, Select, Space, Table, Tabs, Tag, Typography, notification } from "antd";
 import dayjs from "dayjs";
 import { useEffect, useMemo, useState } from "react";
 import FormModalLayout from "../../components/common/bocucmodalbieumau";
+import PageHeader from "../../components/common/PageHeader";
+import StatTile from "../../components/common/StatTile";
+import EmptyState from "../../components/common/EmptyState";
 import { useTheme } from "../../context/giaodiencontext";
 import { AttendanceAPI } from "../../services/api.chamcong";
+import { AttendanceStatusBadge } from "../../components/attendance/statusMaps";
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 const statusColor: Record<string, string> = {
   DI_LAM: "green",
@@ -17,6 +21,20 @@ const statusColor: Record<string, string> = {
   NGHI_HUONG_LUONG: "blue",
   NGHI_KHONG_LUONG: "volcano",
   NGHI_OM: "cyan",
+  NGHI_THAI_SAN: "purple",
+  WFH: "geekblue",
+  CONG_TAC: "purple",
+  CONG_TAC_NUA_NGAY: "purple",
+  NGHI_THAI_SAN_NUA_NGAY_CO_LAM: "purple",
+  NGHI_THAI_SAN_NUA_NGAY: "purple",
+  NGHI_OM_NUA_NGAY_CO_LAM: "cyan",
+  NGHI_OM_NUA_NGAY: "cyan",
+  NGHI_KHONG_LUONG_NUA_NGAY_CO_LAM: "volcano",
+  NGHI_KHONG_LUONG_NUA_NGAY: "volcano",
+  NGHI_LE_CO_OT: "blue",
+  NGHI_LE_CO_MAT_KHONG_OT: "blue",
+  NGHI_CO_OT: "green",
+  NGHI_CO_MAT_KHONG_OT: "green",
   NGHI_CUOI_TUAN: "default",
   NGHI_LE: "default",
   CAN_XAC_NHAN: "gold",
@@ -60,10 +78,8 @@ export default function ManagerAttendancePage() {
 
   const colors = {
     page: isDark ? "#0f172a" : "#f5f7fb",
-    card: isDark ? "#111827" : "#ffffff",
+    card: isDark ? "#1e293b" : "#ffffff",
     border: isDark ? "#334155" : "#e5e7eb",
-    text: isDark ? "#f8fafc" : "#0f172a",
-    sub: isDark ? "#94a3b8" : "#64748b",
   };
 
   const idKyCong = `${filters.nam}-${String(filters.thang).padStart(2, "0")}`;
@@ -167,7 +183,7 @@ export default function ManagerAttendancePage() {
     });
   };
 
-  const openResolveOt = (record: any, status: "RESOLVED" | "REJECTED") => {
+  const openResolveOt = (record: any, status: "APPROVED" | "REJECTED") => {
     setSelected({ ...record, requestType: "OT" });
     form.resetFields();
     form.setFieldsValue({ trang_thai: status });
@@ -223,68 +239,63 @@ export default function ManagerAttendancePage() {
     <div style={{ minHeight: "100vh", background: colors.page, padding: 24 }}>
       {contextHolder}
       <Space direction="vertical" size={16} style={{ width: "100%" }}>
-        <Card style={{ borderRadius: 8, borderColor: colors.border, background: colors.card }}>
-          <Row gutter={[16, 16]} align="middle" justify="space-between">
-            <Col flex="auto">
-              <Space direction="vertical" size={6}>
-                <Title level={3} style={{ margin: 0, color: colors.text }}>Bảng công phòng ban</Title>
-                <Space wrap size={8}>
-                  <Tag color="blue">{monthTitle(filters)}</Tag>
-                  <Tag>{monthlyRows.length} nhân viên</Tag>
-                  <Tag color={stats.pending ? "gold" : "default"}>{stats.pending} yêu cầu chờ duyệt</Tag>
-                  <Tag color={stats.pendingOt ? "purple" : "default"}>{stats.pendingOt} đơn OT chờ duyệt</Tag>
-                </Space>
-              </Space>
-            </Col>
-            <Col>
-              <Space wrap>
-                <DatePicker
-                  picker="month"
-                  value={dayjs(`${filters.nam}-${String(filters.thang).padStart(2, "0")}-01`)}
-                  format="MM/YYYY"
-                  onChange={(value) => value && setFilters((p) => ({ ...p, thang: value.month() + 1, nam: value.year() }))}
-                />
-                <Input prefix={<SearchOutlined />} placeholder="Tìm nhân viên/yêu cầu" value={filters.q} onChange={(e) => setFilters((p) => ({ ...p, q: e.target.value }))} />
-                <Button
-                  danger={stats.pending > 0}
-                  icon={<SearchOutlined />}
-                  onClick={() => setActiveTab("requests")}
-                >
-                  Bổ sung công nhân viên ({stats.pending})
-                </Button>
-                <Button type="primary" icon={<PlusOutlined />} onClick={() => setOtOpen(true)}>Đăng ký OT của tôi</Button>
-                <Button
-                  type="primary"
-                  icon={<CheckOutlined />}
-                  loading={saving}
-                  disabled={!monthlyRows.length || currentPeriod?.trang_thai !== "OPEN" || stats.managerConfirmed === monthlyRows.length}
-                  onClick={confirmDepartment}
-                >
-                  Xác nhận bảng công phòng ban
-                </Button>
-                <Button icon={<ReloadOutlined />} loading={loading} onClick={fetchData}>Tải lại</Button>
-              </Space>
-            </Col>
-          </Row>
-        </Card>
+        <PageHeader
+          isDark={isDark}
+          icon={<TeamOutlined />}
+          title="Bảng công phòng ban"
+          subtitle="Xem xét, duyệt bổ sung công và đơn OT cho phòng ban."
+          extra={
+            <Space wrap>
+              <Tag color="blue">{monthTitle(filters)}</Tag>
+              <Tag>{monthlyRows.length} nhân viên</Tag>
+              <Tag color={stats.pending ? "gold" : "default"}>{stats.pending} yêu cầu chờ duyệt</Tag>
+              <Tag color={stats.pendingOt ? "purple" : "default"}>{stats.pendingOt} đơn OT chờ duyệt</Tag>
+              <DatePicker
+                picker="month"
+                value={dayjs(`${filters.nam}-${String(filters.thang).padStart(2, "0")}-01`)}
+                format="MM/YYYY"
+                onChange={(value) => value && setFilters((p) => ({ ...p, thang: value.month() + 1, nam: value.year() }))}
+              />
+              <Input prefix={<SearchOutlined />} placeholder="Tìm nhân viên/yêu cầu" value={filters.q} onChange={(e) => setFilters((p) => ({ ...p, q: e.target.value }))} />
+              <Button
+                danger={stats.pending > 0}
+                icon={<SearchOutlined />}
+                onClick={() => setActiveTab("requests")}
+              >
+                Bổ sung công nhân viên ({stats.pending})
+              </Button>
+              <Button type="primary" icon={<PlusOutlined />} onClick={() => setOtOpen(true)}>Đăng ký OT của tôi</Button>
+              <Button
+                type="primary"
+                icon={<CheckOutlined />}
+                loading={saving}
+                disabled={!monthlyRows.length || currentPeriod?.trang_thai !== "OPEN" || stats.managerConfirmed === monthlyRows.length}
+                onClick={confirmDepartment}
+              >
+                Xác nhận bảng công phòng ban
+              </Button>
+              <Button icon={<ReloadOutlined />} loading={loading} onClick={fetchData}>Tải lại</Button>
+            </Space>
+          }
+        />
 
         {currentPeriod?.trang_thai === "CHUA_MO" && (
-          <Card style={{ borderRadius: 8, borderColor: colors.border, background: colors.card }}>
+          <Card style={{ borderRadius: 18, borderColor: colors.border, background: colors.card }}>
             <Alert type="info" showIcon message="Kỳ công chưa mở" description="Trưởng phòng chỉ được xem kỳ dự kiến; chưa thể xử lý đơn hoặc xác nhận phòng ban." />
           </Card>
         )}
 
         <Row gutter={[16, 16]}>
-          <Col xs={24} md={12}><Card style={{ borderRadius: 8 }}><Title level={3}>{monthlyRows.length}</Title><Text>Nhân viên trong phòng</Text></Card></Col>
-          <Col xs={24} md={12}><Card style={{ borderRadius: 8 }}><Title level={3}>{stats.missing}</Title><Text>Ngày thiếu log</Text></Card></Col>
-          <Col xs={24} md={12}><Card style={{ borderRadius: 8 }}><Title level={3}>{stats.pending}</Title><Text>Yêu cầu cần duyệt</Text></Card></Col>
-          <Col xs={24} md={12}><Card style={{ borderRadius: 8 }}><Title level={3}>{stats.pendingOt}</Title><Text>Đơn OT cần duyệt</Text></Card></Col>
-          <Col xs={24} md={12}><Card style={{ borderRadius: 8 }}><Title level={3}>{stats.late}</Title><Text>Ngày đi muộn</Text></Card></Col>
-          <Col xs={24} md={12}><Card style={{ borderRadius: 8 }}><Title level={3}>{stats.employeeConfirmed}/{stats.employees}</Title><Text>Nhân viên đã xác nhận</Text></Card></Col>
-          <Col xs={24} md={12}><Card style={{ borderRadius: 8 }}><Title level={3}>{stats.managerConfirmed}/{stats.employees}</Title><Text>Đã được trưởng phòng xác nhận</Text></Card></Col>
+          <Col xs={24} md={12} lg={8}><StatTile isDark={isDark} color="#2563eb" icon={<TeamOutlined />} title="Nhân viên trong phòng" value={monthlyRows.length} /></Col>
+          <Col xs={24} md={12} lg={8}><StatTile isDark={isDark} color="#0d9488" icon={<ExclamationCircleOutlined />} title="Ngày thiếu log" value={stats.missing} /></Col>
+          <Col xs={24} md={12} lg={8}><StatTile isDark={isDark} color="#7c3aed" icon={<FileTextOutlined />} title="Yêu cầu cần duyệt" value={stats.pending} /></Col>
+          <Col xs={24} md={12} lg={8}><StatTile isDark={isDark} color="#d97706" icon={<ClockCircleOutlined />} title="Đơn OT cần duyệt" value={stats.pendingOt} /></Col>
+          <Col xs={24} md={12} lg={8}><StatTile isDark={isDark} color="#16a34a" icon={<ClockCircleOutlined />} title="Ngày đi muộn" value={stats.late} /></Col>
+          <Col xs={24} md={12} lg={8}><StatTile isDark={isDark} color="#dc2626" icon={<CheckOutlined />} title="Nhân viên đã xác nhận" value={`${stats.employeeConfirmed}/${stats.employees}`} /></Col>
+          <Col xs={24} md={12} lg={8}><StatTile isDark={isDark} color="#2563eb" icon={<CheckOutlined />} title="Đã được trưởng phòng xác nhận" value={`${stats.managerConfirmed}/${stats.employees}`} /></Col>
         </Row>
 
-        <Card style={{ borderRadius: 8, background: colors.card, borderColor: colors.border }}>
+        <Card style={{ borderRadius: 18, background: colors.card, borderColor: colors.border }}>
           <Tabs
             activeKey={activeTab}
             onChange={setActiveTab}
@@ -328,7 +339,7 @@ export default function ManagerAttendancePage() {
                     dataSource={filteredAmendments}
                     pagination={{ pageSize: 8 }}
                     scroll={{ x: 980 }}
-                    locale={{ emptyText: <Empty description={monthlyRows.length === 0 ? "Chưa có bảng công phòng ban" : `Không có yêu cầu bổ sung công ${monthTitle(filters)}`} /> }}
+                    locale={{ emptyText: <EmptyState message={monthlyRows.length === 0 ? "Chưa có bảng công phòng ban" : `Không có yêu cầu bổ sung công ${monthTitle(filters)}`} /> }}
                     columns={[
                       { title: "Nhân viên", fixed: "left", width: 180, render: (_: any, r: any) => <Button type="link" style={{ padding: 0, height: "auto" }} onClick={() => openRequestDetail(r)}>{r.nhan_vien?.ho_ten || r.cccd_nv}</Button> },
                       { title: "Ngày", dataIndex: "ngay", width: 110, render: fmtDate },
@@ -336,7 +347,7 @@ export default function ManagerAttendancePage() {
                       { title: "Giờ đề xuất", width: 150, render: (_: any, r: any) => [r.gio_vao_de_xuat, r.gio_ra_de_xuat].filter(Boolean).join(" - ") || r.gio_de_xuat || "--" },
                       { title: "Công", dataIndex: "gia_tri_ngay_cong_de_xuat", width: 85, render: (v) => v ?? "--" },
                       { title: "OT", dataIndex: "so_gio_ot_de_xuat", width: 85, render: (v) => v !== null && v !== undefined ? `${v}h` : "--" },
-                      { title: "Trạng thái", dataIndex: "trang_thai", width: 110, render: (v) => <Tag color={statusColor[v]}>{v}</Tag> },
+                      { title: "Trạng thái", dataIndex: "trang_thai", width: 130, render: (v) => <AttendanceStatusBadge kind="don-bo-sung" value={v} /> },
                       {
                         title: "Xử lý",
                         fixed: "right",
@@ -368,7 +379,7 @@ export default function ManagerAttendancePage() {
                     dataSource={filteredOtItems}
                     pagination={{ pageSize: 8 }}
                     scroll={{ x: 1050 }}
-                    locale={{ emptyText: <Empty description="Không có đơn OT được giao cho bạn duyệt" /> }}
+                    locale={{ emptyText: <EmptyState message="Không có đơn OT được giao cho bạn duyệt" /> }}
                     columns={[
                       { title: "Nhân viên", fixed: "left", width: 190, render: (_: any, r: any) => <Text strong>{r.nhan_vien?.ho_ten || r.cccd_nv}</Text> },
                       { title: "Ngày OT", dataIndex: "ngay", width: 110, render: fmtDate },
@@ -376,7 +387,7 @@ export default function ManagerAttendancePage() {
                       { title: "Kết thúc", dataIndex: "gio_ket_thuc", align: "center", width: 90 },
                       { title: "Giờ đăng ký", dataIndex: "so_gio_dang_ky", align: "center", width: 110, render: (v) => `${v || 0}h` },
                       { title: "Lý do", dataIndex: "ly_do", ellipsis: true },
-                      { title: "Trạng thái", dataIndex: "trang_thai", width: 110, render: (v) => <Tag color={statusColor[v]}>{v}</Tag> },
+                      { title: "Trạng thái", dataIndex: "trang_thai", width: 130, render: (v) => <AttendanceStatusBadge kind="don-ot" value={v} /> },
                       { title: "Phản hồi", dataIndex: "phan_hoi", ellipsis: true },
                       {
                         title: "Xử lý",
@@ -384,7 +395,7 @@ export default function ManagerAttendancePage() {
                         width: 170,
                         render: (_: any, r: any) => (
                           <Space>
-                            <Button size="small" type="primary" icon={<CheckOutlined />} disabled={r.trang_thai !== "PENDING"} onClick={() => openResolveOt(r, "RESOLVED")} />
+                            <Button size="small" type="primary" icon={<CheckOutlined />} disabled={r.trang_thai !== "PENDING"} onClick={() => openResolveOt(r, "APPROVED")} />
                             <Button size="small" danger icon={<CloseOutlined />} disabled={r.trang_thai !== "PENDING"} onClick={() => openResolveOt(r, "REJECTED")} />
                           </Space>
                         ),
@@ -444,20 +455,20 @@ export default function ManagerAttendancePage() {
               <Descriptions.Item label="Trạng thái đề xuất">{selected.trang_thai_de_xuat || "--"}</Descriptions.Item>
               <Descriptions.Item label="Minh chứng">{selected.tep_dinh_kem ? <a href={selected.tep_dinh_kem} target="_blank" rel="noreferrer">Mở minh chứng</a> : "--"}</Descriptions.Item>
               <Descriptions.Item label="Lý do">{selected.ly_do || "--"}</Descriptions.Item>
-              <Descriptions.Item label="Trạng thái"><Tag color={statusColor[selected.trang_thai]}>{selected.trang_thai}</Tag></Descriptions.Item>
+              <Descriptions.Item label="Trạng thái"><AttendanceStatusBadge kind="don-bo-sung" value={selected.trang_thai} /></Descriptions.Item>
             </Descriptions>
 
-            <Card title="Đối chiếu ngày công hiện tại" style={{ borderRadius: 8 }}>
+            <Card title="Đối chiếu ngày công hiện tại" style={{ borderRadius: 18 }}>
               {selectedDay ? (
                 <Descriptions bordered column={1} size="small">
                   <Descriptions.Item label="Giờ vào">{selectedDay.gio_vao_dau_tien || "--"}</Descriptions.Item>
                   <Descriptions.Item label="Giờ ra">{selectedDay.gio_ra_cuoi_cung || "--"}</Descriptions.Item>
                   <Descriptions.Item label="Giờ thực tế">{selectedDay.so_gio_thuc_te || 0} giờ</Descriptions.Item>
                   <Descriptions.Item label="Giá trị ngày công">{selectedDay.gia_tri_ngay_cong || 0}</Descriptions.Item>
-                  <Descriptions.Item label="Trạng thái"><Tag color={statusColor[selectedDay.trang_thai]}>{selectedDay.trang_thai}</Tag></Descriptions.Item>
+                  <Descriptions.Item label="Trạng thái"><AttendanceStatusBadge kind="ngay-cong" value={selectedDay.trang_thai} /></Descriptions.Item>
                 </Descriptions>
               ) : (
-                <Empty description="Chưa có dòng ngày công để đối chiếu" />
+                <EmptyState message="Chưa có dòng ngày công để đối chiếu" />
               )}
             </Card>
 
@@ -473,7 +484,13 @@ export default function ManagerAttendancePage() {
         <Form form={form} layout="vertical" onFinish={submitResolve}>
           <Text strong>{selected?.nhan_vien?.ho_ten || selected?.cccd_nv}</Text>
           <Form.Item name="trang_thai" label="Kết quả" rules={[{ required: true, message: "Chọn kết quả" }]} style={{ marginTop: 16 }}>
-            <Select options={[{ value: "RESOLVED", label: "Duyệt cho HR xem xét" }, { value: "REJECTED", label: "Từ chối" }]} />
+            <Select
+              options={
+                selected?.requestType === "OT"
+                  ? [{ value: "APPROVED", label: "Duyệt" }, { value: "REJECTED", label: "Từ chối" }]
+                  : [{ value: "RESOLVED", label: "Duyệt cho HR xem xét" }, { value: "REJECTED", label: "Từ chối" }]
+              }
+            />
           </Form.Item>
           <Form.Item name="phan_hoi" label="Phản hồi trưởng phòng" rules={[{ required: true, message: "Nhập phản hồi khi xử lý yêu cầu" }]}>
             <Input.TextArea rows={4} />

@@ -1,10 +1,21 @@
-import { CheckCircleOutlined, LockOutlined, PlusOutlined, ReloadOutlined, SendOutlined } from "@ant-design/icons";
+import {
+  CheckCircleOutlined,
+  FileTextOutlined,
+  GiftOutlined,
+  LockOutlined,
+  PlusOutlined,
+  ReloadOutlined,
+  SendOutlined,
+  StopOutlined,
+  TrophyOutlined,
+} from "@ant-design/icons";
 import { Alert, Button, Card, Col, Empty, Form, Input, InputNumber, Modal, Row, Select, Space, Table, Tag, Typography, message } from "antd";
 import dayjs from "dayjs";
 import { useEffect, useMemo, useState } from "react";
 import FormModalLayout from "../../components/common/bocucmodalbieumau";
 import { useTheme } from "../../context/giaodiencontext";
 import { IncomeSummaryAPI } from "../../services/api.tonghopthunhap";
+import StatTile from "../../components/common/StatTile";
 
 const { Title, Text } = Typography;
 
@@ -160,7 +171,7 @@ export default function HRIncomeSummaryPage() {
       {contextHolder}
       <Row gutter={[16, 16]}>
         <Col xs={24} lg={6}>
-          <Card style={{ borderRadius: 8, borderColor: colors.border, background: colors.card }}>
+          <Card style={{ borderRadius: 18, borderColor: colors.border, background: colors.card }}>
             <Row justify="space-between" align="middle" style={{ marginBottom: 12 }}>
               <Text strong style={{ color: colors.text }}>Tổng hợp thu nhập</Text>
               <Button type="primary" icon={<PlusOutlined />} onClick={() => {
@@ -189,7 +200,7 @@ export default function HRIncomeSummaryPage() {
 
         <Col xs={24} lg={18}>
           <Space direction="vertical" size={16} style={{ width: "100%" }}>
-            <Card style={{ borderRadius: 8, borderColor: colors.border, background: colors.card }}>
+            <Card style={{ borderRadius: 18, borderColor: colors.border, background: colors.card }}>
               <Row justify="space-between" align="middle" gutter={[16, 16]}>
                 <Col>
                   <Space wrap>
@@ -213,13 +224,13 @@ export default function HRIncomeSummaryPage() {
             )}
 
             <Row gutter={[16, 16]}>
-              <Col xs={12} lg={6}><Card style={{ borderRadius: 8 }}><Text>Dòng</Text><Title level={4}>{stats.total}</Title></Card></Col>
-              <Col xs={12} lg={6}><Card style={{ borderRadius: 8 }}><Text>Phụ cấp</Text><Title level={4}>{money(stats.allowance)}</Title></Card></Col>
-              <Col xs={12} lg={6}><Card style={{ borderRadius: 8 }}><Text>Thưởng</Text><Title level={4}>{money(stats.bonus)}</Title></Card></Col>
-              <Col xs={12} lg={6}><Card style={{ borderRadius: 8 }}><Text>Phạt</Text><Title level={4}>{money(stats.penalty)}</Title></Card></Col>
+              <Col xs={12} lg={6}><StatTile isDark={isDark} color="#2563eb" icon={<FileTextOutlined />} title="Dòng" value={stats.total} /></Col>
+              <Col xs={12} lg={6}><StatTile isDark={isDark} color="#0d9488" icon={<GiftOutlined />} title="Phụ cấp" value={stats.allowance} formatter={(v) => money(Number(v))} /></Col>
+              <Col xs={12} lg={6}><StatTile isDark={isDark} color="#16a34a" icon={<TrophyOutlined />} title="Thưởng" value={stats.bonus} formatter={(v) => money(Number(v))} /></Col>
+              <Col xs={12} lg={6}><StatTile isDark={isDark} color="#dc2626" icon={<StopOutlined />} title="Phạt" value={stats.penalty} formatter={(v) => money(Number(v))} /></Col>
             </Row>
 
-            <Card title="Chi tiết khoản thu nhập đã tổng hợp từ DB" style={{ borderRadius: 8, borderColor: colors.border, background: colors.card }}>
+            <Card title="Chi tiết khoản thu nhập đã tổng hợp từ DB" style={{ borderRadius: 18, borderColor: colors.border, background: colors.card }}>
               <Alert showIcon type="info" message="Dữ liệu chi tiết là kết quả tổng hợp tháng từ DB" description="Nếu số liệu sai, xử lý ở nguồn phát sinh hoặc phản hồi, sau đó tạo/tổng hợp lại kỳ DRAFT." style={{ marginBottom: 12 }} />
               <Table
                 rowKey={(row: any, index?: number) => row.id_chi_tiet || row.id || index}
@@ -240,7 +251,7 @@ export default function HRIncomeSummaryPage() {
               />
             </Card>
 
-            <Card title="Phản hồi nhân viên" style={{ borderRadius: 8, borderColor: colors.border, background: colors.card }}>
+            <Card title="Phản hồi nhân viên" style={{ borderRadius: 18, borderColor: colors.border, background: colors.card }}>
               <Table
                 rowKey={(row: any) => row.id_phan_hoi || row.id}
                 dataSource={feedbacks}

@@ -1,10 +1,12 @@
-import { GiftOutlined, ReloadOutlined, SearchOutlined } from "@ant-design/icons";
-import { Button, Card, Col, Input, Row, Space, Statistic, Table, Tag, Typography, message } from "antd";
+import { CheckCircleOutlined, GiftOutlined, ReloadOutlined, SearchOutlined, TeamOutlined } from "@ant-design/icons";
+import { Button, Card, Col, Input, Row, Space, Table, Tag, Typography, message } from "antd";
 import { useEffect, useMemo, useState } from "react";
 import { useTheme } from "../../context/giaodiencontext";
 import { getPhuCapReport } from "../../services/api.baocaonhansu";
+import PageHeader from "../../components/common/PageHeader";
+import StatTile from "../../components/common/StatTile";
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 const formatMoney = (value: number) =>
   new Intl.NumberFormat("vi-VN", {
@@ -60,31 +62,24 @@ export default function HRPhuCapPage() {
   return (
     <div style={{ minHeight: "100vh", background: colors.bg, padding: 24 }}>
       {contextHolder}
-      <Card style={{ borderRadius: 24, borderColor: colors.border, background: colors.card, marginBottom: 20 }}>
-        <Row justify="space-between" align="middle" gutter={[16, 16]}>
-          <Col>
-            <Space size={16}>
-              <div style={{ width: 58, height: 58, borderRadius: 18, display: "grid", placeItems: "center", background: "linear-gradient(135deg,#2563eb,#4f46e5)", color: "#fff", fontSize: 24 }}>
-                <GiftOutlined />
-              </div>
-              <Space direction="vertical" size={2}>
-                <Title level={3} style={{ margin: 0, color: colors.text }}>Phụ cấp / trợ cấp nhân sự</Title>
-                <Text style={{ color: colors.sub }}>Theo dõi phụ cấp đang cấu hình và số nhân viên được hưởng.</Text>
-              </Space>
-            </Space>
-          </Col>
-          <Col>
+      <div style={{ marginBottom: 20 }}>
+        <PageHeader
+          isDark={isDark}
+          icon={<GiftOutlined />}
+          title="Phụ cấp / trợ cấp nhân sự"
+          subtitle="Theo dõi phụ cấp đang cấu hình và số nhân viên được hưởng."
+          extra={
             <Button icon={<ReloadOutlined />} onClick={fetchData} style={{ height: 42, borderRadius: 16, fontWeight: 600 }}>
               Tải lại
             </Button>
-          </Col>
-        </Row>
-      </Card>
+          }
+        />
+      </div>
 
       <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
-        <Col xs={24} md={8}><Card style={{ borderRadius: 22, background: colors.card, borderColor: colors.border }}><Statistic title="Tổng phụ cấp" value={summary.tong_phu_cap || 0} /></Card></Col>
-        <Col xs={24} md={8}><Card style={{ borderRadius: 22, background: colors.card, borderColor: colors.border }}><Statistic title="Đang áp dụng" value={summary.tong_phu_cap_ap_dung || 0} /></Card></Col>
-        <Col xs={24} md={8}><Card style={{ borderRadius: 22, background: colors.card, borderColor: colors.border }}><Statistic title="Tổng nhân viên" value={summary.tong_nhan_vien || 0} /></Card></Col>
+        <Col xs={24} md={8}><StatTile isDark={isDark} color="#2563eb" icon={<GiftOutlined />} title="Tổng phụ cấp" value={summary.tong_phu_cap || 0} /></Col>
+        <Col xs={24} md={8}><StatTile isDark={isDark} color="#16a34a" icon={<CheckCircleOutlined />} title="Đang áp dụng" value={summary.tong_phu_cap_ap_dung || 0} /></Col>
+        <Col xs={24} md={8}><StatTile isDark={isDark} color="#7c3aed" icon={<TeamOutlined />} title="Tổng nhân viên" value={summary.tong_nhan_vien || 0} /></Col>
       </Row>
 
       <Card style={{ borderRadius: 24, background: colors.card, borderColor: colors.border }}>

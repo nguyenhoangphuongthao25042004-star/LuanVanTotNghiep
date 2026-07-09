@@ -1,7 +1,12 @@
 import {
   CheckCircleOutlined,
+  ClockCircleOutlined,
   CloseCircleOutlined,
+  DollarOutlined,
   EyeOutlined,
+  FieldTimeOutlined,
+  FileTextOutlined,
+  GiftOutlined,
   PlusOutlined,
   ReloadOutlined,
   SendOutlined,
@@ -19,7 +24,6 @@ import {
   Row,
   Select,
   Space,
-  Statistic,
   Table,
   Tag,
   Typography,
@@ -28,12 +32,14 @@ import {
 import dayjs from "dayjs";
 import { useEffect, useMemo, useState } from "react";
 import FormModalLayout from "../../components/common/bocucmodalbieumau";
+import PageHeader from "../../components/common/PageHeader";
+import StatTile from "../../components/common/StatTile";
 import { useAuth } from "../../context/xacthuccontext";
 import { useTheme } from "../../context/giaodiencontext";
 import { ThongTinCaNhan } from "../../services/api.service";
 import { RewardProposalAPI } from "../../services/api.rewardProposal";
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 type Mode = "manager" | "hr" | "board";
 
@@ -313,39 +319,37 @@ function RewardPenaltyProposalPage({ mode }: { mode: Mode }) {
     <div style={{ minHeight: "100vh", background: colors.page, padding: 24 }}>
       {contextHolder}
       <Space direction="vertical" size={16} style={{ width: "100%" }}>
-        <Card style={{ borderRadius: 10, borderColor: colors.border, background: colors.card }}>
-          <Row justify="space-between" align="middle" gutter={[16, 16]}>
-            <Col>
-              <Title level={3} style={{ margin: 0, color: colors.text }}>{modeCopy[mode].title}</Title>
-              <Text style={{ color: colors.sub }}>{modeCopy[mode].desc}</Text>
-            </Col>
-            <Col>
-              <Space wrap>
-                <Input.Search placeholder="Tìm đề xuất, phòng ban, người lập" value={keyword} onChange={(e) => setKeyword(e.target.value)} style={{ width: 280 }} />
-                <Select
-                  allowClear
-                  placeholder="Lọc trạng thái"
-                  value={statusFilter}
-                  onChange={setStatusFilter}
-                  style={{ width: 220 }}
-                  options={Object.entries(statusMeta).map(([value, meta]) => ({ value, label: meta.text }))}
-                />
-                <Button icon={<ReloadOutlined />} onClick={loadData}>Tải lại</Button>
-                {mode === "manager" && <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>Lập đề xuất</Button>}
-              </Space>
-            </Col>
-          </Row>
-        </Card>
+        <PageHeader
+          isDark={isDark}
+          icon={<GiftOutlined />}
+          title={modeCopy[mode].title}
+          subtitle={modeCopy[mode].desc}
+          extra={
+            <Space wrap>
+              <Input.Search placeholder="Tìm đề xuất, phòng ban, người lập" value={keyword} onChange={(e) => setKeyword(e.target.value)} style={{ width: 280 }} />
+              <Select
+                allowClear
+                placeholder="Lọc trạng thái"
+                value={statusFilter}
+                onChange={setStatusFilter}
+                style={{ width: 220 }}
+                options={Object.entries(statusMeta).map(([value, meta]) => ({ value, label: meta.text }))}
+              />
+              <Button icon={<ReloadOutlined />} onClick={loadData}>Tải lại</Button>
+              {mode === "manager" && <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>Lập đề xuất</Button>}
+            </Space>
+          }
+        />
 
         <Row gutter={[12, 12]}>
-          <Col xs={12} md={5}><Card size="small" style={{ borderRadius: 8 }}><Statistic title="Tổng đề xuất" value={stats.total} /></Card></Col>
-          <Col xs={12} md={5}><Card size="small" style={{ borderRadius: 8 }}><Statistic title="Chờ HR" value={stats.pendingHr} /></Card></Col>
-          <Col xs={12} md={5}><Card size="small" style={{ borderRadius: 8 }}><Statistic title="Chờ GĐ" value={stats.pendingDirector} /></Card></Col>
-          <Col xs={12} md={4}><Card size="small" style={{ borderRadius: 8 }}><Statistic title="Đã áp dụng" value={stats.applied} /></Card></Col>
-          <Col xs={24} md={7}><Card size="small" style={{ borderRadius: 8 }}><Statistic title="Tổng tiền đề xuất" value={money(stats.amount)} suffix="VND" /></Card></Col>
+          <Col xs={12} md={5}><StatTile isDark={isDark} color="#2563eb" icon={<FileTextOutlined />} title="Tổng đề xuất" value={stats.total} /></Col>
+          <Col xs={12} md={5}><StatTile isDark={isDark} color="#0d9488" icon={<ClockCircleOutlined />} title="Chờ HR" value={stats.pendingHr} /></Col>
+          <Col xs={12} md={5}><StatTile isDark={isDark} color="#7c3aed" icon={<FieldTimeOutlined />} title="Chờ GĐ" value={stats.pendingDirector} /></Col>
+          <Col xs={12} md={4}><StatTile isDark={isDark} color="#d97706" icon={<CheckCircleOutlined />} title="Đã áp dụng" value={stats.applied} /></Col>
+          <Col xs={24} md={7}><StatTile isDark={isDark} color="#16a34a" icon={<DollarOutlined />} title="Tổng tiền đề xuất" value={money(stats.amount)} suffix="VND" /></Col>
         </Row>
 
-        <Card title={modeCopy[mode].listTitle} style={{ borderRadius: 10, borderColor: colors.border, background: colors.card }}>
+        <Card title={modeCopy[mode].listTitle} style={{ borderRadius: 18, borderColor: colors.border, background: colors.card }}>
           <Table
             rowKey="id_de_xuat"
             loading={loading}
@@ -442,7 +446,7 @@ function RewardPenaltyProposalPage({ mode }: { mode: Mode }) {
             {(fields, { add, remove }) => (
               <Space direction="vertical" style={{ width: "100%" }}>
                 {fields.map(({ key, name }) => (
-                  <Card key={key} size="small" style={{ borderRadius: 8, background: colors.soft }}>
+                  <Card key={key} size="small" style={{ borderRadius: 18, background: colors.soft }}>
                     <Row gutter={10} align="bottom">
                       <Col xs={24} md={8}><Form.Item name={[name, "cccd_nv"]} label="Nhân viên" rules={[{ required: true, message: "Chọn nhân viên" }]}><Select showSearch options={employeeOptions} optionFilterProp="label" /></Form.Item></Col>
                       <Col xs={24} md={8}><Form.Item name={[name, "id_muc_tp"]} label="Mức thưởng/phạt" rules={[{ required: true, message: "Chọn mức" }]}><Select showSearch options={levelOptions} optionFilterProp="label" /></Form.Item></Col>
