@@ -152,7 +152,7 @@ export default function P3ListPage() {
               <Button icon={<ReloadOutlined />} loading={listQuery.isFetching} onClick={() => listQuery.refetch()}>
                 Tải lại
               </Button>
-              <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate("/dashboard/hr/p3-kpi-manage/new")}>
+              <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate("/dashboard/manager/p3-kpi-manage/new")}>
                 Tạo KPI mới
               </Button>
             </Space>
@@ -197,7 +197,7 @@ export default function P3ListPage() {
                     message="Chưa có KPI nào cho kỳ này"
                     description="Bấm Tạo KPI mới để bắt đầu nhập KPI đầu tháng cho một phòng ban."
                     actionText="Tạo KPI mới"
-                    onAction={() => navigate("/dashboard/hr/p3-kpi-manage/new")}
+                    onAction={() => navigate("/dashboard/manager/p3-kpi-manage/new")}
                   />
                 ),
               }}

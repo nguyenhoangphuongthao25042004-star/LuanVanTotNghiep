@@ -44,8 +44,8 @@ import ManagerAttendancePage from "../pages/manager/bangchamcong";
 import ManagerLeaveApprovalPage from "../pages/manager/nghiphepduyet";
 import AdminP3ConfigPage from "../pages/admin/thietlapp3";
 import HRP3KpiPage from "../pages/hr/p3khungkpi";
-import P3ListPage from "../pages/hr/p3/P3ListPage";
-import P3WizardPage from "../pages/hr/p3/P3WizardPage";
+import P3ListPage from "../pages/manager/p3/P3ListPage";
+import P3WizardPage from "../pages/manager/p3/P3WizardPage";
 import ManagerP3EvaluationPage from "../pages/manager/p3danhgia";
 import BoardP3ApprovalPage from "../pages/board/p3duyet";
 import BoardOtApprovalPage from "../pages/board/otduyet";
@@ -119,8 +119,6 @@ export default function AppRoutes() {
             <Route path="position-salary-bands" element={<HRBacLuongViTri />} />
             <Route path="position-salary-band-view" element={<HRXemBacLuongP1 />} />
             <Route path="p3-kpi" element={<HRP3KpiPage />} />
-            <Route path="p3-kpi-manage" element={<P3ListPage />} />
-            <Route path="p3-kpi-manage/new" element={<P3WizardPage />} />
 
             {/* Employee Evaluation module (new, approved contract) */}
             <Route path="evaluation/templates" element={<TemplateListPage />} />
@@ -201,6 +199,8 @@ export default function AppRoutes() {
           <Route path="my-kpi" element={<EmployeeP3KpiPage />} />
           <Route path="payslips" element={<EmployeePayslipPage />} />
           <Route path="income-summary" element={<EmployeeIncomeSummaryPage />} />
+          <Route path="p3-kpi-manage" element={<P3ListPage />} />
+          <Route path="p3-kpi-manage/new" element={<P3WizardPage />} />
           <Route path="p3-evaluations" element={<ManagerP3EvaluationPage />} />
           <Route path="reward-penalty-proposals" element={<ManagerRewardProposalPage />} />
 

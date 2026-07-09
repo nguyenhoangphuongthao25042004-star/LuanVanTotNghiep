@@ -7,15 +7,13 @@ import {
   ReloadOutlined,
   SettingOutlined,
 } from "@ant-design/icons";
-import { Button, Card, Col, Empty, Form, Input, InputNumber, Row, Select, Space, Table, Tag, Typography, notification } from "antd";
+import { Button, Card, Col, Empty, Form, Input, InputNumber, Row, Select, Space, Table, Tag, notification } from "antd";
 import { useEffect, useMemo, useState } from "react";
 import FormModalLayout from "../../components/common/bocucmodalbieumau";
 import { useTheme } from "../../context/giaodiencontext";
 import { AttendanceAPI } from "../../services/api.chamcong";
 import PageHeader from "../../components/common/PageHeader";
 import StatTile from "../../components/common/StatTile";
-
-const { Text } = Typography;
 
 const statusColor: Record<string, string> = {
   HOAT_DONG: "green",

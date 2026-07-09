@@ -49,12 +49,9 @@ export const MenuConfig: Record<string, any[]> = {
       ],
     },
     {
-      text: "Quản lý KPI (P3)",
+      text: "Kết quả KPI (P3)",
       icon: AssessmentIcon,
-      children: [
-        { text: "Quản lý KPI", path: "/dashboard/hr/p3-kpi-manage" },
-        { text: "Kết quả KPI", path: "/dashboard/hr/p3-kpi" },
-      ],
+      path: "/dashboard/hr/p3-kpi",
     },
     {
       text: "Quản lý chấm công",
@@ -152,9 +149,12 @@ export const MenuConfig: Record<string, any[]> = {
       children: [{ text: "Phiếu đánh giá cần chấm", path: "/dashboard/manager/evaluation/forms" }],
     },
     {
-      text: "Chấm KPI (P3)",
+      text: "Quản lý KPI (P3)",
       icon: AssessmentIcon,
-      path: "/dashboard/manager/p3-evaluations",
+      children: [
+        { text: "Giao KPI cho nhân viên", path: "/dashboard/manager/p3-kpi-manage" },
+        { text: "Chấm điểm cuối tháng", path: "/dashboard/manager/p3-evaluations" },
+      ],
     },
     {
       text: "Quản lý phòng ban",

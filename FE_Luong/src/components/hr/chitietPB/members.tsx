@@ -3,7 +3,6 @@ import {
   MailOutlined,
   PhoneOutlined,
   SearchOutlined,
-  UserOutlined,
 } from "@ant-design/icons";
 
 import {

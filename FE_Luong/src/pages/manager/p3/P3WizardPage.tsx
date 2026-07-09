@@ -138,7 +138,7 @@ export default function P3WizardPage() {
     onSuccess: () => {
       messageApi.success(`Đã gửi KPI của ${selectedCccds.length} nhân viên cho Giám đốc duyệt`);
       queryClient.invalidateQueries({ queryKey: ["p3", "gan-kpi"] });
-      navigate("/dashboard/hr/p3-kpi-manage");
+      navigate("/dashboard/manager/p3-kpi-manage");
     },
     onError: (err) => {
       setConfirmOpen(false);
@@ -195,7 +195,7 @@ export default function P3WizardPage() {
           title="Tạo KPI đầu tháng (P3)"
           subtitle="5 bước: kỳ KPI, chọn phòng ban, nhập KPI, preview, gửi Giám đốc."
           breadcrumb={[
-            { label: "Quản lý KPI", path: "/dashboard/hr/p3-kpi-manage" },
+            { label: "Quản lý KPI", path: "/dashboard/manager/p3-kpi-manage" },
             { label: "Tạo KPI mới" },
           ]}
         />

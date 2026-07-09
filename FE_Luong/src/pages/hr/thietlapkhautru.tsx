@@ -10,7 +10,6 @@ import {
   Paper,
   Avatar,
   Stack,
-  Divider,
   Button,
   Table,
   TableBody,
@@ -38,9 +37,6 @@ import {
   Fade,
   Grow,
   Zoom,
-  LinearProgress,
-  Badge,
-  Collapse,
 } from "@mui/material";
 import {
   Shield,
@@ -55,16 +51,14 @@ import {
   Save,
   Info,
   WarningAmber,
-  CheckCircle,
   History,
-  BusinessCenter,
   Close,
   TrendingUp,
   Calculate,
   VerifiedUser,
   LocalAtm,
 } from "@mui/icons-material";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import { useTheme } from "../../context/giaodiencontext";
 
 // Định nghĩa các loại khấu trừ
@@ -220,14 +214,6 @@ const ThietLapKhauTru = () => {
   const dialogBg = isDark ? "#1e293b" : "#ffffff";
   const inputTextColor = isDark ? "#f1f5f9" : "#0f172a";
   const inputLabelColor = isDark ? "#94a3b8" : "#475569";
-
-  // Tính tổng tỷ lệ
-  const totalEmployeeRate = deductions
-    .filter((d) => d.isActive && d.type === "percentage")
-    .reduce((sum, d) => sum + d.employeeRate, 0);
-  const totalEmployerRate = deductions
-    .filter((d) => d.isActive && d.type === "percentage")
-    .reduce((sum, d) => sum + d.employerRate, 0);
 
   // Tính thuế TNCN
   const taxableIncome = Math.max(0, grossSalary - insuranceDeduction - personalDeduction.self - dependents * personalDeduction.dependent);
@@ -1079,15 +1065,17 @@ const ThietLapKhauTru = () => {
         <Dialog 
           open={isEditDialogOpen} 
           onClose={() => setIsEditDialogOpen(false)} 
-          maxWidth="sm" 
-          fullWidth 
-          TransitionComponent={Zoom}
-          PaperProps={{ 
-            sx: { 
-              bgcolor: dialogBg, 
-              borderRadius: 4,
-              backgroundImage: "none",
-            } 
+          maxWidth="sm"
+          fullWidth
+          slots={{ transition: Zoom }}
+          slotProps={{
+            paper: {
+              sx: {
+                bgcolor: dialogBg,
+                borderRadius: 4,
+                backgroundImage: "none",
+              }
+            }
           }}
         >
           <DialogTitle sx={{ 
@@ -1210,15 +1198,17 @@ const ThietLapKhauTru = () => {
         <Dialog 
           open={isAddDialogOpen} 
           onClose={() => setIsAddDialogOpen(false)} 
-          maxWidth="sm" 
-          fullWidth 
-          TransitionComponent={Zoom}
-          PaperProps={{ 
-            sx: { 
-              bgcolor: dialogBg, 
-              borderRadius: 4,
-              backgroundImage: "none",
-            } 
+          maxWidth="sm"
+          fullWidth
+          slots={{ transition: Zoom }}
+          slotProps={{
+            paper: {
+              sx: {
+                bgcolor: dialogBg,
+                borderRadius: 4,
+                backgroundImage: "none",
+              }
+            }
           }}
         >
           <DialogTitle sx={{ 
@@ -1263,18 +1253,20 @@ const ThietLapKhauTru = () => {
                   label="Loại khấu trừ"
                   sx={selectSx}
                   MenuProps={{
-                    PaperProps: {
-                      sx: {
-                        bgcolor: dialogBg,
-                        "& .MuiMenuItem-root": {
-                          color: textColor,
-                          "&:hover": {
-                            bgcolor: alpha("#3b82f6", 0.1),
-                          },
-                          "&.Mui-selected": {
-                            bgcolor: alpha("#3b82f6", 0.2),
+                    slotProps: {
+                      paper: {
+                        sx: {
+                          bgcolor: dialogBg,
+                          "& .MuiMenuItem-root": {
+                            color: textColor,
                             "&:hover": {
-                              bgcolor: alpha("#3b82f6", 0.3),
+                              bgcolor: alpha("#3b82f6", 0.1),
+                            },
+                            "&.Mui-selected": {
+                              bgcolor: alpha("#3b82f6", 0.2),
+                              "&:hover": {
+                                bgcolor: alpha("#3b82f6", 0.3),
+                              },
                             },
                           },
                         },
@@ -1294,18 +1286,20 @@ const ThietLapKhauTru = () => {
                   label="Danh mục"
                   sx={selectSx}
                   MenuProps={{
-                    PaperProps: {
-                      sx: {
-                        bgcolor: dialogBg,
-                        "& .MuiMenuItem-root": {
-                          color: textColor,
-                          "&:hover": {
-                            bgcolor: alpha("#3b82f6", 0.1),
-                          },
-                          "&.Mui-selected": {
-                            bgcolor: alpha("#3b82f6", 0.2),
+                    slotProps: {
+                      paper: {
+                        sx: {
+                          bgcolor: dialogBg,
+                          "& .MuiMenuItem-root": {
+                            color: textColor,
                             "&:hover": {
-                              bgcolor: alpha("#3b82f6", 0.3),
+                              bgcolor: alpha("#3b82f6", 0.1),
+                            },
+                            "&.Mui-selected": {
+                              bgcolor: alpha("#3b82f6", 0.2),
+                              "&:hover": {
+                                bgcolor: alpha("#3b82f6", 0.3),
+                              },
                             },
                           },
                         },
@@ -1393,7 +1387,7 @@ const ThietLapKhauTru = () => {
           autoHideDuration={3000}
           onClose={() => setSnackbar({ ...snackbar, open: false })}
           anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-          TransitionComponent={Zoom}
+          slots={{ transition: Zoom }}
         >
           <Alert 
             severity={snackbar.severity} 

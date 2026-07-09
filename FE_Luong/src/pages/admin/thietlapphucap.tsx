@@ -1,36 +1,22 @@
 import {
   BankOutlined,
-  CloseOutlined,
-  DeleteOutlined,
   DollarOutlined,
-  EditOutlined,
   GiftOutlined,
   GlobalOutlined,
   PlusOutlined,
-  SearchOutlined,
   SettingOutlined,
   TeamOutlined,
   UserOutlined,
 } from "@ant-design/icons";
 
 import {
-  Badge,
   Button,
   Col,
   ConfigProvider,
-  Empty,
   Form,
-  Input,
-  InputNumber,
-  Modal,
-  Radio,
   Row,
-  Select,
   Space,
-  Switch,
-  Table,
   message,
-  Tag,
 } from "antd";
 
 import { useEffect, useMemo, useState } from "react";
@@ -47,8 +33,6 @@ import { GetDataDoiTuongPhuCap } from "../../services/api.doituongphucap";
 import { useTheme } from "../../context/giaodiencontext";
 import PageHeader from "../../components/common/PageHeader";
 import StatTile from "../../components/common/StatTile";
-
-const { TextArea } = Input;
 
 
 

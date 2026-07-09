@@ -1,10 +1,8 @@
 import {
   Avatar,
   Box,
-  Chip,
   Divider,
   Grid,
-  LinearProgress,
   Paper,
   Stack,
   Tab,
@@ -12,21 +10,6 @@ import {
   Typography,
 } from "@mui/material";
 import { motion } from "framer-motion";
-import {
-  LineChart as RechartsLineChart,
-  Line,
-  RadarChart as RechartsRadarChart,
-  Radar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip as RechartsTooltip,
-  ResponsiveContainer,
-  PolarGrid,
-  PolarAngleAxis,
-  PolarRadiusAxis,
-} from "recharts";
-import { useMemo } from "react";
 import { getSidePanelStyles } from "../../../styles/hr_sidepanel";
 import HeaderSidePanel from "./header_sidepanel";
 interface ISidePanelProps {
@@ -76,74 +59,7 @@ const familyData = [
   },
 ];
 
-const historyData = [
-  {
-    id: 1,
-    ngay: "2018-03-01",
-    viTri: "Recruiter Junior",
-    phongBan: "Nhân sự",
-    loaiThayDoi: "Vào làm",
-    luong: "12.5 triệu",
-  },
-  {
-    id: 2,
-    ngay: "2019-06-15",
-    viTri: "Recruiter Senior",
-    phongBan: "Nhân sự",
-    loaiThayDoi: "Nâng chức",
-    luong: "18.8 triệu",
-  },
-  {
-    id: 3,
-    ngay: "2021-01-10",
-    viTri: "C&B Specialist",
-    phongBan: "Nhân sự",
-    loaiThayDoi: "Điều chuyển",
-    luong: "25.5 triệu",
-  },
-  {
-    id: 4,
-    ngay: "2023-09-01",
-    viTri: "HRBP Senior",
-    phongBan: "Nhân sự",
-    loaiThayDoi: "Nâng chức",
-    luong: "45.5 triệu",
-  },
-];
-
-const skillData = [
-  { nam: 2020, skill: "Recruitment", diem: 8.5 },
-  { nam: 2020, skill: "Training & Development", diem: 7.8 },
-  { nam: 2021, skill: "Compensation & Benefits", diem: 8.2 },
-  { nam: 2021, skill: "Employee Relations", diem: 8.8 },
-  { nam: 2022, skill: "HR Strategy", diem: 8.5 },
-  { nam: 2022, skill: "People Management", diem: 9.0 },
-  { nam: 2023, skill: "HR Analytics", diem: 8.3 },
-  { nam: 2023, skill: "Performance Management", diem: 8.7 },
-];
 const SidePanel = (props: ISidePanelProps) => {
-  const salaryValues = useMemo(() => {
-    return historyData.map((h) => {
-      const num = h.luong.replace(/[^0-9.,]/g, "").replace(/,/g, ".");
-      return {
-        name: new Date(h.ngay).getFullYear().toString(),
-        value: parseFloat(num) || 0,
-      };
-    });
-  }, [historyData]);
-
-  const radarDataset = useMemo(() => {
-    const map = new Map<string, { nam: number; skill: string; diem: number }>();
-    skillData.forEach((s) => {
-      const prev = map.get(s.skill);
-      if (!prev || s.nam > prev.nam) map.set(s.skill, s);
-    });
-    return Array.from(map.values()).map((v) => ({
-      name: v.skill,
-      value: v.diem,
-    }));
-  }, [skillData]);
-
   const {
     isDark,
     selectedEmployee,

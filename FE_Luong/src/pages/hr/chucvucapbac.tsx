@@ -1,27 +1,12 @@
 import {
-  ArrowUpOutlined,
-  BankOutlined,
-  CrownOutlined,
-  EyeOutlined,
   SafetyCertificateOutlined,
-  SearchOutlined,
-  TeamOutlined,
-  UserOutlined,
 } from "@ant-design/icons";
 
 import {
-  Avatar,
-  Button,
   Card,
   Col,
-  Empty,
-  Input,
-  Modal,
-  Progress,
   Row,
-  Select,
   Space,
-  Table,
   Tag,
   Typography,
 } from "antd";
@@ -29,7 +14,6 @@ import {
 import { useEffect, useMemo, useState } from "react";
 
 import { useTheme } from "../../context/giaodiencontext";
-import { CloseOutlined } from "@mui/icons-material";
 import { GetData } from "../../services/api.HR.CVu";
 import TableCV from "../../components/hr/chucvuCapBac/tableCVu";
 import ModalCVu from "../../components/hr/chucvuCapBac/modalCVu";

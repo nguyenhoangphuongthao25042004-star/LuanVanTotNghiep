@@ -79,6 +79,7 @@ export default function EmployeeLeavePage() {
   const [cancelling, setCancelling] = useState(false);
   const [attachTarget, setAttachTarget] = useState<any>(null);
   const [attaching, setAttaching] = useState(false);
+  const [step0Error, setStep0Error] = useState<string | null>(null);
   const [notificationApi, contextHolder] = notification.useNotification();
 
   const colors = {
@@ -94,24 +95,43 @@ export default function EmployeeLeavePage() {
     if (!user?.cccd) return;
     setLoading(true);
     try {
-      const [requestRes, optionRes, profileRes] = await Promise.all([
+      // Từng lệnh gọi được xử lý độc lập (không dùng Promise.all): nếu 1 API lỗi,
+      // các API còn lại vẫn phải cập nhật được dữ liệu — trước đây 1 API lỗi làm
+      // leaveOptions luôn rỗng, khiến toàn bộ 4 thẻ loại nghỉ bị disable và không
+      // ai tạo được đơn.
+      const [requestResult, optionResult, profileResult] = await Promise.allSettled([
         LeaveAPI.listMyLeaveRequests(),
         LeaveAPI.getMyLeaveOptions({ nam: new Date().getFullYear() }),
         ThongTinCaNhan(),
       ]);
-      setItems(requestRes.data?.data || []);
-      const rawOptions = filterAllowedLeaveOptions<any>(optionRes.data?.data || []);
-      // /me/options đã tự lọc thai sản theo giới tính, giữ thêm kiểm tra phòng
-      // hờ khi backend trả nguyên profile chưa cập nhật giới tính.
-      const gender = profileRes.data?.data?.ca_nhan?.gioi_tinh ?? rawOptions[0]?.gioi_tinh_nhan_vien;
-      setLeaveOptions(
-        rawOptions.filter((item: any) => !(gender === true && item.ma_loai === "THAI_SAN")),
-      );
-    } catch (error: any) {
-      notificationApi.error({
-        message: "Không tải được dữ liệu nghỉ phép",
-        description: getLeaveErrorMessage(error, "Không thể kết nối đến máy chủ."),
-      });
+
+      if (requestResult.status === "fulfilled") {
+        setItems(requestResult.value.data?.data || []);
+      }
+
+      if (optionResult.status === "fulfilled") {
+        const rawOptions = filterAllowedLeaveOptions<any>(optionResult.value.data?.data || []);
+        // /me/options đã tự lọc thai sản theo giới tính, giữ thêm kiểm tra phòng
+        // hờ khi backend trả nguyên profile chưa cập nhật giới tính.
+        const gender =
+          (profileResult.status === "fulfilled" ? profileResult.value.data?.data?.ca_nhan?.gioi_tinh : undefined) ??
+          rawOptions[0]?.gioi_tinh_nhan_vien;
+        setLeaveOptions(
+          rawOptions.filter((item: any) => !(gender === true && item.ma_loai === "THAI_SAN")),
+        );
+      } else {
+        setLeaveOptions([]);
+      }
+
+      const failed = [requestResult, optionResult, profileResult].find((r) => r.status === "rejected") as
+        | PromiseRejectedResult
+        | undefined;
+      if (failed) {
+        notificationApi.error({
+          message: "Một số dữ liệu nghỉ phép chưa tải được",
+          description: getLeaveErrorMessage(failed.reason, "Không thể kết nối đến máy chủ. Bấm Tải lại để thử lại."),
+        });
+      }
     } finally {
       setLoading(false);
     }
@@ -148,6 +168,7 @@ export default function EmployeeLeavePage() {
     if (!option) return;
     form.resetFields();
     form.setFieldsValue({ id_loai_nghi: option.id_loai_nghi });
+    setStep0Error(null);
   };
 
   // ===== Bước 2: chọn thời gian =====
@@ -173,9 +194,14 @@ export default function EmployeeLeavePage() {
   const goNext = async () => {
     try {
       await form.validateFields(stepFields[step]);
+      setStep0Error(null);
       setStep((s) => s + 1);
     } catch {
-      // antd đã hiển thị lỗi field, không cần thông báo thêm
+      // Trường id_loai_nghi dùng Form.Item noStyle nên antd không hiển thị lỗi
+      // ở đâu cả — hiện Alert riêng để người dùng biết vì sao không đi tiếp được.
+      if (step === 0 && !selectedLoaiNghi) {
+        setStep0Error("Vui lòng chọn một loại nghỉ để tiếp tục.");
+      }
     }
   };
   const goBack = () => setStep((s) => Math.max(0, s - 1));
@@ -291,6 +317,15 @@ export default function EmployeeLeavePage() {
 
   const renderStep0 = () => (
     <Space direction="vertical" size={16} style={{ width: "100%" }}>
+      {leaveOptions.length === 0 ? (
+        <Alert
+          type="warning"
+          showIcon
+          message="Không có loại nghỉ nào khả dụng"
+          description="Không tải được danh sách loại nghỉ phép hoặc bạn chưa được cấp hạn mức năm nay. Bấm 'Tải lại' ở đầu trang hoặc liên hệ HR để được cấp hạn mức."
+        />
+      ) : null}
+      {step0Error ? <Alert type="error" showIcon message={step0Error} /> : null}
       <Row gutter={[14, 14]}>
         {ALLOWED_LEAVE_MA_LOAI.map((maLoai) => {
           const option = leaveOptions.find((item) => item.ma_loai === maLoai);

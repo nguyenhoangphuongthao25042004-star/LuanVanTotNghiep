@@ -2,7 +2,6 @@ import {
   CloseOutlined,
   MailOutlined,
   PhoneOutlined,
-  SearchOutlined,
   TrophyOutlined,
 } from "@ant-design/icons";
 import { IdcardOutlined } from "@ant-design/icons";
@@ -11,7 +10,6 @@ import {
   Button,
   Card,
   Col,
-  Input,
   Modal,
   Progress,
   Row,
@@ -43,7 +41,6 @@ const ModalChiTietPB = (props: ModalChiTietPBProps) => {
     textColor,
     subText,
     detailPB,
-    setDetailPB,
   } = props;
 
   const safeDetailPB = Array.isArray(detailPB)

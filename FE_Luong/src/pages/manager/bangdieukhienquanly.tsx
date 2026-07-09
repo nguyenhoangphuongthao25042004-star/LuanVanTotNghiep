@@ -1,10 +1,9 @@
-import { Alert, Button, Card, Col, Empty, Row, Space, Table, Tag, Typography, message } from "antd";
-import { AuditOutlined, BarChartOutlined, BellOutlined, CalendarOutlined, GiftOutlined, ReloadOutlined, TeamOutlined, UserOutlined, WalletOutlined } from "@ant-design/icons";
+import { Button, Card, Col, Empty, Row, Space, Table, Tag, Typography, message } from "antd";
+import { AuditOutlined, BarChartOutlined, CalendarOutlined, GiftOutlined, ReloadOutlined, TeamOutlined, UserOutlined, WalletOutlined } from "@ant-design/icons";
 import { Link } from "react-router-dom";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTheme } from "../../context/giaodiencontext";
 import { ThongTinCaNhan } from "../../services/api.service";
-import { P2API } from "../../services/api.p2";
 import PageHeader from "../../components/common/PageHeader";
 import StatTile from "../../components/common/StatTile";
 
@@ -13,15 +12,9 @@ const { Text } = Typography;
 const formatMoney = (value?: number) =>
   new Intl.NumberFormat("vi-VN").format(Number(value || 0));
 
-const formatDate = (value?: string) =>
-  value ? new Date(value).toLocaleDateString("vi-VN") : "--";
-
-const getPeriodFromNotice = (notice: any) => notice?.ky_danh_gia || notice;
-
 const ManagerDashboard = () => {
   const { isDark } = useTheme();
   const [profile, setProfile] = useState<any>(null);
-  const [notifications, setNotifications] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [messageApi, contextHolder] = message.useMessage();
 
@@ -35,23 +28,12 @@ const ManagerDashboard = () => {
 
   const employees = profile?.nhan_vien_trong_phong || [];
   const personal = profile?.ca_nhan || {};
-  const activePeriod = useMemo(
-    () =>
-      notifications
-        .map(getPeriodFromNotice)
-        .find((item) => item?.trang_thai === "DANG_DIEN_RA"),
-    [notifications],
-  );
 
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [profileRes, noticeRes] = await Promise.all([
-        ThongTinCaNhan(),
-        P2API.listManagerNotifications(),
-      ]);
+      const profileRes = await ThongTinCaNhan();
       setProfile(profileRes.data?.data || null);
-      setNotifications(noticeRes.data?.data || []);
     } catch (error: any) {
       messageApi.error(error.response?.data?.message || "Không tải được trang chủ trưởng phòng");
     } finally {
@@ -67,21 +49,6 @@ const ManagerDashboard = () => {
     <div style={{ minHeight: "100vh", background: colors.page, padding: 24 }}>
       {contextHolder}
       <Space direction="vertical" size={18} style={{ width: "100%" }}>
-        {activePeriod && (
-          <Alert
-            showIcon
-            icon={<BellOutlined />}
-            type="success"
-            message={`${activePeriod.ten_ky || activePeriod.id} · ${activePeriod.trang_thai}`}
-            description={`Kỳ đánh giá từ ${formatDate(activePeriod.ngay_bat_dau)} đến ${formatDate(activePeriod.ngay_ket_thuc)}. Khi qua ngày kết thúc, BE sẽ khóa kỳ và không cho lưu/nộp phiếu mới.`}
-            action={
-              <Link to="/dashboard/manager/p2-evaluations">
-                <Button type="primary" size="small">Vào đánh giá</Button>
-              </Link>
-            }
-          />
-        )}
-
         <PageHeader
           isDark={isDark}
           icon={<UserOutlined />}
@@ -98,7 +65,7 @@ const ManagerDashboard = () => {
             <StatTile isDark={isDark} color="#0d9488" icon={<WalletOutlined />} title="Lương P1 của bạn" value={personal.luong_p1} suffix=" VND" formatter={formatMoney} />
           </Col>
           <Col xs={24} md={6}>
-            <Link to="/dashboard/manager/p2-evaluations">
+            <Link to="/dashboard/manager/evaluation/forms">
               <Card hoverable style={{ borderRadius: 18, background: colors.card, border: `1px solid ${colors.border}` }}>
                 <Space>
                   <AuditOutlined style={{ fontSize: 24, color: "#7c3aed" }} />

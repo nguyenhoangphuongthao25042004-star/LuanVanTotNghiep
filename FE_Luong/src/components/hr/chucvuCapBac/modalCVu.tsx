@@ -39,7 +39,6 @@ const ModalCVu = ({
   borderColor,
   textColor,
   subText,
-  setDetailCV,
   DetailCV,
 }: ModalCVuProps) => {
   return (

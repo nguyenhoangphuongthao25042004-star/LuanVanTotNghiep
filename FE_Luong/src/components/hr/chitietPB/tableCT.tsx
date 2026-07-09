@@ -1,5 +1,5 @@
 import { BankOutlined, EyeOutlined, SearchOutlined } from "@ant-design/icons";
-import { Avatar, Button, Card, Col, Empty, Input, Progress, Row, Select, Space, Table, Tag } from "antd";
+import { Avatar, Button, Card, Col, Empty, Input, Row, Select, Space, Table, Tag } from "antd";
 import Text from "antd/es/typography/Text";
 import Title from "antd/es/typography/Title";
 import { GetDetail_PB } from "../../../services/api.HR.PB";
@@ -26,7 +26,6 @@ const TableCT = (props: TableCTProps) => {
     subText,
     timkiem,
     setSearch,
-    performanceFilter,
     setPerformanceFilter,
     filteredData,
     setSelectedDepartment,

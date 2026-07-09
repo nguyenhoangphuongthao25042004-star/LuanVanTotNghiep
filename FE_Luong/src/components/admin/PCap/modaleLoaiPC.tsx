@@ -68,7 +68,6 @@ const LoaiPCModal = (props: LoaiPCModalProps) => {
 
     isDark,
 
-    message,
     GetAPI,
   } = props;
 
