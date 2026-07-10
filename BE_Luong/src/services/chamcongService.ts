@@ -27,7 +27,7 @@ import {
   getManagerDetails,
   managerLockDepartment,
 } from "./chamcong/kyCongService";
-import { createNgoaiLe, resolveNgoaiLe, getHrDonBoSungCong, getManagerNgoaiLe } from "./chamcong/ngoaiLeService";
+import { createNgoaiLe, resolveNgoaiLe, getHrDonBoSungCong, getManagerNgoaiLe, getMyNgoaiLe } from "./chamcong/ngoaiLeService";
 import { createOt, resolveOt, getHrDonOt, getMyDonOt, getManagerDonOt, getBoardDonOt } from "./chamcong/otService";
 import { getCaLamViec, createCaLamViec, updateCaLamViec } from "./chamcong/caLamViecService";
 
@@ -59,6 +59,7 @@ export const chamcongService = {
   confirmEmployee,
   getManagerDetails,
   getManagerNgoaiLe,
+  getMyNgoaiLe,
   getManagerDonOt,
   getBoardDonOt,
   resolveNgoaiLe,

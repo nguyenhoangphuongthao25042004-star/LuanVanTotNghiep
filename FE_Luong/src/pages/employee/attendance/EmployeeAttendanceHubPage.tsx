@@ -313,6 +313,18 @@ function ExplainTab({
 
   const eligibleDays = rows.filter((r) => ["THIEU_CHECK_IN", "THIEU_CHECK_OUT"].includes(r.trang_thai));
 
+  const monthStart = dayjs(`${nam}-${String(thang).padStart(2, "0")}-01`);
+  const myRequestsQuery = useQuery({
+    queryKey: ["attendance", "me", "don-bo-sung-cong", thang, nam],
+    queryFn: async () =>
+      (
+        await AttendanceAPI.getMyNgoaiLe({
+          tu_ngay: monthStart.format("YYYY-MM-DD"),
+          den_ngay: monthStart.endOf("month").format("YYYY-MM-DD"),
+        })
+      ).data?.data as any[],
+  });
+
   const allSteps: { key: ExplainStep; title: string; description: string }[] = [
     { key: "date", title: "Chọn ngày", description: "Ngày thiếu chấm công" },
     { key: "type", title: "Chọn loại", description: "Thiếu Check In / Check Out" },
@@ -384,12 +396,27 @@ function ExplainTab({
 
   return (
     <Space direction="vertical" size={18} style={{ width: "100%" }}>
-      <Alert
-        type="info"
-        showIcon
-        message="Chưa có danh sách đơn giải trình đã gửi"
-        description="Backend chưa có API liệt kê đơn giải trình của riêng bạn (Backend Gap) — chỉ hiển thị được các ngày còn thiếu chấm công trong tháng và trạng thái xác nhận công tổng quát bên dưới."
-      />
+      <Card size="small" title={`Đơn giải trình / bổ sung công đã gửi — Tháng ${thang}/${nam}`}>
+        <Table
+          rowKey={(record: any) => record.id_don_bo_sung_cong || record.id}
+          size="small"
+          loading={myRequestsQuery.isLoading}
+          dataSource={myRequestsQuery.data || []}
+          pagination={false}
+          locale={{ emptyText: <EmptyState message="Chưa gửi đơn nào trong tháng này" /> }}
+          columns={[
+            { title: "Ngày", dataIndex: "ngay", render: (v: any) => dayjs(v).format("DD/MM/YYYY") },
+            { title: "Loại", dataIndex: "loai_loi" },
+            { title: "Lý do", dataIndex: "ly_do", ellipsis: true },
+            {
+              title: "Trạng thái",
+              dataIndex: "trang_thai",
+              render: (v: any) => <AttendanceStatusBadge kind="don-bo-sung" value={v} />,
+            },
+            { title: "Phản hồi", dataIndex: "phan_hoi", ellipsis: true, render: (v: any) => v || "--" },
+          ]}
+        />
+      </Card>
       {xacNhan && (
         <Alert
           type={xacNhan === "CO_YEU_CAU_BO_SUNG" ? "warning" : "success"}

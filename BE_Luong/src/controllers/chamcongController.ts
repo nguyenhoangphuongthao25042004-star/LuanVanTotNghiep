@@ -237,6 +237,15 @@ const getMyDonOt = async (req: AuthRequest, res: Response) => {
   }
 };
 
+const getMyNgoaiLe = async (req: AuthRequest, res: Response) => {
+  try {
+    const data = await chamcongService.getMyNgoaiLe(req.user, req.query);
+    return res.status(200).json({ success: true, data });
+  } catch (error: any) {
+    return handleError(res, error);
+  }
+};
+
 const getMyMonthlyAttendance = async (req: AuthRequest, res: Response) => {
   try {
     const data = await chamcongService.getMyMonthlyAttendance(req.user, req.query);
@@ -375,6 +384,7 @@ export const chamcongController = {
   managerLockDepartment,
   createOt,
   getMyDonOt,
+  getMyNgoaiLe,
   resolveOt,
   xuLyNgayCong,
   hrAdjustNgayCong,

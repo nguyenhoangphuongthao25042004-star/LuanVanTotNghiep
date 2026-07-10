@@ -81,6 +81,12 @@ export const resolveNgoaiLe = async (id: string, body: any, user: any) => {
 
 export const getHrDonBoSungCong = async (filters: any = {}) => chamcongRepository.getDonBoSungCong(normalizeDateFilters(filters));
 
+export const getMyNgoaiLe = async (user: any, filters: any = {}) =>
+  chamcongRepository.getDonBoSungCong({
+    ...normalizeDateFilters(filters),
+    cccd_nv: user.cccd,
+  });
+
 export const getManagerNgoaiLe = async (user: any, filters: any = {}) => {
   const idPb = await getManagerDepartment(user);
   const departmentRows = await chamcongRepository.getBangCongThang({

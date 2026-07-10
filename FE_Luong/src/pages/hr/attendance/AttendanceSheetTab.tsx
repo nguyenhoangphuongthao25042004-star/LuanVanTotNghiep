@@ -455,7 +455,7 @@ export default function AttendanceSheetTab({ period, onPeriodsChanged, onGoToAdj
                 style={{ width: 200 }}
               />
               <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
-                Generate Attendance Sheet
+                Tạo bảng công
               </Button>
               {isOpen && (
                 <Button icon={<SyncOutlined />} loading={saving} onClick={handleProcessPeriod}>
@@ -470,7 +470,7 @@ export default function AttendanceSheetTab({ period, onPeriodsChanged, onGoToAdj
                   loading={saving}
                   onClick={handleClosePeriod}
                 >
-                  Lock Attendance
+                  Chốt bảng công
                 </Button>
               )}
             </Space>
@@ -499,7 +499,7 @@ export default function AttendanceSheetTab({ period, onPeriodsChanged, onGoToAdj
           style={{ borderRadius: 18, border: `1px solid ${colors.border}`, background: colors.card }}
           title={
             <Space>
-              <TeamOutlined /> Employee Confirmation <Badge count={filteredRows.length} showZero />
+              <TeamOutlined /> Bảng công nhân viên <Badge count={filteredRows.length} showZero />
             </Space>
           }
         >
@@ -515,7 +515,7 @@ export default function AttendanceSheetTab({ period, onPeriodsChanged, onGoToAdj
         </Card>
       </Space>
 
-      <Modal title="Generate Attendance Sheet" open={createOpen} onCancel={() => setCreateOpen(false)} footer={null} width={620}>
+      <Modal title="Tạo bảng công" open={createOpen} onCancel={() => setCreateOpen(false)} footer={null} width={620}>
         <Form form={form} layout="vertical" onFinish={handleCreatePeriod}>
           <Alert
             type="info"

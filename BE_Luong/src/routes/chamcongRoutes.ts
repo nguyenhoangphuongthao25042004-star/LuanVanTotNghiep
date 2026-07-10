@@ -37,6 +37,7 @@ const chamcongRoutes = (app: Express) => {
   router.get("/nhan-vien/logs", verifyToken, authorizeRole(...employeeRoles, ...managerRoles, ...hrRoles), chamcongController.getMyLogs);
   router.post("/nhan-vien/logs", verifyToken, authorizeRole(...employeeRoles, ...managerRoles, ...hrRoles), chamcongController.createLog);
   router.post("/nhan-vien/don-bo-sung-cong", verifyToken, authorizeRole(...employeeRoles, ...managerRoles, ...hrRoles), chamcongController.createNgoaiLe);
+  router.get("/nhan-vien/don-bo-sung-cong", verifyToken, authorizeRole(...employeeRoles, ...managerRoles, ...hrRoles), chamcongController.getMyNgoaiLe);
   router.post("/nhan-vien/don-ot", verifyToken, authorizeRole(...employeeRoles, ...managerRoles, ...hrRoles), chamcongController.createOt);
   router.get("/nhan-vien/don-ot", verifyToken, authorizeRole(...employeeRoles, ...managerRoles, ...hrRoles), chamcongController.getMyDonOt);
 

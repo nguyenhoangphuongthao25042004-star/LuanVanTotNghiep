@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Button, Card, Empty, Space, Tabs } from "antd";
+import { Button, Card, Empty, Select, Space, Tabs, Typography } from "antd";
 import { CalendarOutlined, ReloadOutlined } from "@ant-design/icons";
 import { message } from "antd";
 import { useTheme } from "../../../context/giaodiencontext";
@@ -23,6 +23,8 @@ export interface KyCong {
   tong_ngay_cong?: number;
   tong_bang_cong?: number;
 }
+
+const { Text } = Typography;
 
 export default function AttendanceManagementPage() {
   const { isDark } = useTheme();
@@ -81,20 +83,29 @@ export default function AttendanceManagementPage() {
         />
 
         <Card style={{ borderRadius: 20, border: `1px solid ${colors.border}`, background: colors.card }}>
-          <Space wrap>
-            {periods.map((item) => (
-              <Button
-                key={item.id_ky_cong}
-                type={item.id_ky_cong === selectedId ? "primary" : "default"}
-                onClick={() => setSelectedId(item.id_ky_cong)}
-              >
-                Tháng {item.thang}/{item.nam} <AttendanceStatusBadge kind="ky-cong" value={item.trang_thai} />
-              </Button>
-            ))}
-            {periods.length === 0 && !loadingPeriods && (
-              <Empty description="Chưa có kỳ công" image={Empty.PRESENTED_IMAGE_SIMPLE} />
-            )}
-          </Space>
+          {periods.length === 0 && !loadingPeriods ? (
+            <Empty description="Chưa có kỳ công" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+          ) : (
+            <Space wrap align="center">
+              <Text type="secondary">Kỳ công:</Text>
+              <Select
+                value={selectedId || undefined}
+                onChange={setSelectedId}
+                style={{ minWidth: 220 }}
+                loading={loadingPeriods}
+                options={periods.map((item) => ({
+                  value: item.id_ky_cong,
+                  label: (
+                    <Space>
+                      Tháng {item.thang}/{item.nam}
+                      <AttendanceStatusBadge kind="ky-cong" value={item.trang_thai} />
+                    </Space>
+                  ),
+                }))}
+              />
+              {selectedPeriod && <AttendanceStatusBadge kind="ky-cong" value={selectedPeriod.trang_thai} />}
+            </Space>
+          )}
         </Card>
 
         <Card style={{ borderRadius: 20, border: `1px solid ${colors.border}`, background: colors.card }}>
@@ -104,7 +115,7 @@ export default function AttendanceManagementPage() {
             items={[
               {
                 key: "sheet",
-                label: "Attendance Sheet",
+                label: "Bảng công tháng",
                 children: (
                   <AttendanceSheetTab
                     period={selectedPeriod}
@@ -115,17 +126,17 @@ export default function AttendanceManagementPage() {
               },
               {
                 key: "daily",
-                label: "Daily Attendance",
+                label: "Chấm công theo ngày",
                 children: <AttendanceDailyTab period={selectedPeriod} />,
               },
               {
                 key: "batch",
-                label: "Batch Attendance",
+                label: "Điều chỉnh hàng loạt",
                 children: <AttendanceBatchTab period={selectedPeriod} />,
               },
               {
                 key: "adjustment",
-                label: "Attendance Adjustment",
+                label: "Đơn bổ sung công",
                 children: <AttendanceAdjustmentTab period={selectedPeriod} />,
               },
             ]}

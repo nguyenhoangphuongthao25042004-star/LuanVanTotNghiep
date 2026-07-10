@@ -25,6 +25,7 @@ const getMyMonthlyAttendance = (params?: any) => API.get("/cham-cong/nhan-vien/b
 const getMyLogs = (params?: any) => API.get("/cham-cong/nhan-vien/logs", { params });
 const createLog = (payload: any) => API.post("/cham-cong/nhan-vien/logs", payload);
 const createNgoaiLe = (payload: any) => API.post("/cham-cong/nhan-vien/don-bo-sung-cong", payload);
+const getMyNgoaiLe = (params?: any) => API.get("/cham-cong/nhan-vien/don-bo-sung-cong", { params });
 const createOt = (payload: any) => API.post("/cham-cong/nhan-vien/don-ot", payload);
 const getMyDonOt = (params?: any) => API.get("/cham-cong/nhan-vien/don-ot", { params });
 const getOtConfigs = () => API.get("/cau-hinh-ot");
@@ -67,6 +68,7 @@ export const AttendanceAPI = {
   getMyLogs,
   createLog,
   createNgoaiLe,
+  getMyNgoaiLe,
   createOt,
   getMyDonOt,
   getOtConfigs,
