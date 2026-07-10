@@ -30,7 +30,10 @@ const getMyDonOt = (params?: any) => API.get("/cham-cong/nhan-vien/don-ot", { pa
 const getOtConfigs = () => API.get("/cau-hinh-ot");
 const confirmEmployee = (id: string) => API.post(`/cham-cong/nhan-vien/bang-cong/${id}/xac-nhan`);
 
-const getManagerAttendance = (params?: any) => API.get("/cham-cong/truong-phong/bang-cong", { params });
+// Route thật là /truong-phong/chi-tiet (trả về { id_pb, bang_cong_thang, ngay_cong }) —
+// trước đây gọi nhầm "/truong-phong/bang-cong", route đó không tồn tại (404), khiến trang
+// chấm công phòng ban của Trưởng phòng luôn báo lỗi không tải được dữ liệu.
+const getManagerAttendance = (params?: any) => API.get("/cham-cong/truong-phong/chi-tiet", { params });
 // Route thật là /truong-phong/don-bo-sung-cong (đã xác nhận đọc trực tiếp chamcongRoutes.ts) —
 // trước đây gọi nhầm "/ngoai-le", route đó không tồn tại (404).
 const getManagerNgoaiLe = (params?: any) => API.get("/cham-cong/truong-phong/don-bo-sung-cong", { params });

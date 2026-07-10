@@ -22,7 +22,7 @@ import dayjs from "dayjs";
 import { AttendanceAPI } from "../../../services/api.chamcong";
 import { toArray } from "../../../utils/apiNormalize";
 import { getApiErrorMessage } from "../../../utils/apiError";
-import { AttendanceStatusBadge } from "../../../components/attendance/statusMaps";
+import { AttendanceStatusBadge, NGAY_CONG_LABEL } from "../../../components/attendance/statusMaps";
 import type { KyCong } from "./AttendanceManagementPage";
 
 const { Title, Text } = Typography;
@@ -296,7 +296,11 @@ function RequestsPanel({ period }: Props) {
           <Row gutter={12}>
             <Col xs={24} md={12}>
               <Form.Item name="trang_thai" label="Trạng thái ngày công" rules={[{ required: true, message: "Chọn trạng thái" }]}>
-                <Select options={["DI_LAM", "DI_MUON", "VE_SOM", "CONG_TAC", "NGHI_HUONG_LUONG", "NGHI_KHONG_LUONG", "KHONG_TINH_CONG"].map((value) => ({ value, label: value }))} />
+                <Select
+                  options={["DI_LAM", "DI_MUON", "VE_SOM", "CONG_TAC", "WFH", "NGHI_HUONG_LUONG", "NGHI_KHONG_LUONG", "KHONG_TINH_CONG"].map(
+                    (value) => ({ value, label: NGAY_CONG_LABEL[value] || value }),
+                  )}
+                />
               </Form.Item>
             </Col>
             <Col xs={12} md={6}><Form.Item name="gio_vao_dau_tien" label="Giờ vào"><Input placeholder="08:00" /></Form.Item></Col>

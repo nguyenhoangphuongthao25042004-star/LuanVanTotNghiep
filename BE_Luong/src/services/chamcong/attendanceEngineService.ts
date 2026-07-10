@@ -352,6 +352,25 @@ const buildLeaveMap = (leaves: any[], thang: number, nam: number) => {
   return map;
 };
 
+// Lich su dieu chinh cong ghi lai "sau_dieu_chinh" (snapshot dung y ngayCongSnapshot) moi
+// lan HR ap dung mot don bo sung cong hoac sua tay truc tiep (hrAdjustNgayCong). Ban than
+// tinh toan tu dong (tinhNgayCong) khong biet gi ve nhung dieu chinh nay, nen neu khong ghi
+// de lai o day, moi lan xuLyNgayCong chay lai (co check-in moi, duyet OT, "Tinh lai cong"...)
+// se xoa mat trang thai CONG_TAC/WFH (hoac bat ky dieu chinh tay nao khac) HR vua ap dung.
+const applyManualOverrides = (rows: any[], historyRows: any[]) => {
+  const latestByNgayCongId = new Map<string, any>();
+  for (const item of historyRows) {
+    if (!latestByNgayCongId.has(item.id_ngay_cong)) {
+      latestByNgayCongId.set(item.id_ngay_cong, item.sau_dieu_chinh);
+    }
+  }
+  if (latestByNgayCongId.size === 0) return rows;
+  return rows.map((row) => {
+    const override = latestByNgayCongId.get(row.id_ngay_cong);
+    return override ? { ...row, ...override } : row;
+  });
+};
+
 export const xuLyNgayCong = async (id_ky_cong: string) => {
   const kyCong = await chamcongRepository.getKyCongById(id_ky_cong);
   if (!kyCong) throw new Error("KY_CONG_NOT_FOUND");
@@ -399,8 +418,10 @@ export const xuLyNgayCong = async (id_ky_cong: string) => {
       );
     }
   }
-  await chamcongRepository.upsertNgayCongMany(rows);
-  return rows.length;
+  const historyRows = await chamcongRepository.getLichSuDieuChinhCong({ id_ky_cong });
+  const finalRows = applyManualOverrides(rows, historyRows);
+  await chamcongRepository.upsertNgayCongMany(finalRows);
+  return finalRows.length;
 };
 
 export const sinhBangCongThang = async (id_ky_cong: string, trangThai = "GENERATED") => {

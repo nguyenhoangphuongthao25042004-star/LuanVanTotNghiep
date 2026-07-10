@@ -48,6 +48,20 @@ export interface CreateGiaiTrinhDto {
   gio_ra_de_xuat?: string;
 }
 
+// Đăng ký công tác / làm việc tại nhà (WFH) dùng chung don_bo_sung_cong với "Giải trình"
+// (backend không có loai_loi riêng cho WFH — dùng DIEU_CHINH_CONG + trang_thai_de_xuat: "WFH").
+export type LoaiDangKyCongTacWfh = "CONG_TAC_NGOAI" | "DIEU_CHINH_CONG";
+
+export interface CreateCongTacWfhDto {
+  ngay: string;
+  loai_loi: LoaiDangKyCongTacWfh;
+  ly_do: string;
+  gio_vao_de_xuat: string;
+  gio_ra_de_xuat: string;
+  gia_tri_ngay_cong_de_xuat: number;
+  trang_thai_de_xuat?: "CONG_TAC" | "WFH";
+}
+
 export type XacNhanNhanVien = "CHO_XAC_NHAN" | "CO_YEU_CAU_BO_SUNG" | "DA_XAC_NHAN";
 
 export interface BangCongThang {

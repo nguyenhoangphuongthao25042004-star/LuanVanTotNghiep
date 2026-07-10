@@ -5,6 +5,7 @@ import {
   Button,
   Card,
   Col,
+  DatePicker,
   Descriptions,
   Input,
   InputNumber,
@@ -19,7 +20,17 @@ import {
   Typography,
   message,
 } from "antd";
-import { CheckCircleOutlined, ClockCircleOutlined, FileTextOutlined, LeftOutlined, LoginOutlined, LogoutOutlined, RightOutlined } from "@ant-design/icons";
+import {
+  CarOutlined,
+  CheckCircleOutlined,
+  ClockCircleOutlined,
+  FileTextOutlined,
+  HomeOutlined,
+  LeftOutlined,
+  LoginOutlined,
+  LogoutOutlined,
+  RightOutlined,
+} from "@ant-design/icons";
 import dayjs, { type Dayjs } from "dayjs";
 import { AttendanceAPI } from "../../../services/api.chamcong";
 import { AttendanceStatusBadge } from "../../../components/attendance/statusMaps";
@@ -28,7 +39,14 @@ import PageHeader from "../../../components/common/PageHeader";
 import EmptyState from "../../../components/common/EmptyState";
 import ConfirmationDialog from "../../../components/common/ConfirmationDialog";
 import { getApiErrorMessage } from "../../../utils/apiError";
-import type { CreateGiaiTrinhDto, LoaiGiaiTrinh, LogChamCong, NgayCong } from "../../../types/attendance";
+import type {
+  CreateCongTacWfhDto,
+  CreateGiaiTrinhDto,
+  LoaiDangKyCongTacWfh,
+  LoaiGiaiTrinh,
+  LogChamCong,
+  NgayCong,
+} from "../../../types/attendance";
 
 const { Text } = Typography;
 const today = dayjs();
@@ -134,6 +152,11 @@ export default function EmployeeAttendanceHubPage() {
                     onSubmitted={invalidate}
                   />
                 ),
+              },
+              {
+                key: "cong-tac-wfh",
+                label: "Đăng ký công tác / WFH",
+                children: <CongTacWfhTab isDark={isDark} messageApi={messageApi} onSubmitted={invalidate} />,
               },
             ]}
           />
@@ -460,6 +483,153 @@ function ExplainTab({
         setOpen={setConfirmOpen}
         isDark={isDark}
         title="Xác nhận gửi giải trình"
+        message="Sau khi gửi, bạn sẽ không thể sửa lại đơn này. Trưởng phòng sẽ xem xét và duyệt/từ chối."
+        confirmText="Gửi"
+        loading={submitMutation.isPending}
+        onConfirm={() => submitMutation.mutate()}
+      />
+    </Space>
+  );
+}
+
+// Dang ky cong tac / WFH dung chung don_bo_sung_cong voi "Giai trinh" (khong phai bang moi):
+// - Cong tac -> loai_loi CONG_TAC_NGOAI (backend co san, cham cong tinh nguyen ngay cong).
+// - WFH -> backend khong co loai_loi rieng, dung DIEU_CHINH_CONG + trang_thai_de_xuat: "WFH"
+//   de Truong phong/HR biet ro day la yeu cau WFH khi duyet/ap dung, khong phai "dieu chinh
+//   cong" chung mo ho nhu truoc.
+function CongTacWfhTab({
+  isDark,
+  messageApi,
+  onSubmitted,
+}: {
+  isDark: boolean;
+  messageApi: MessageApi;
+  onSubmitted: () => void;
+}) {
+  const [loai, setLoai] = useState<LoaiDangKyCongTacWfh>("CONG_TAC_NGOAI");
+  const [ngay, setNgay] = useState<Dayjs | null>(null);
+  const [gioVao, setGioVao] = useState<Dayjs | null>(dayjs("08:00", "HH:mm"));
+  const [gioRa, setGioRa] = useState<Dayjs | null>(dayjs("17:00", "HH:mm"));
+  const [caNgay, setCaNgay] = useState(true);
+  const [lyDo, setLyDo] = useState("");
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  const reset = () => {
+    setNgay(null);
+    setLyDo("");
+    setCaNgay(true);
+  };
+
+  const submitMutation = useMutation({
+    mutationFn: () => {
+      const payload: CreateCongTacWfhDto = {
+        ngay: ngay!.format("YYYY-MM-DD"),
+        loai_loi: loai,
+        ly_do: lyDo,
+        gio_vao_de_xuat: gioVao!.format("HH:mm"),
+        gio_ra_de_xuat: gioRa!.format("HH:mm"),
+        gia_tri_ngay_cong_de_xuat: caNgay ? 1 : 0.5,
+        ...(loai === "DIEU_CHINH_CONG" ? { trang_thai_de_xuat: "WFH" } : {}),
+      };
+      return AttendanceAPI.createNgoaiLe(payload);
+    },
+    onSuccess: () => {
+      messageApi.success("Đã gửi đăng ký cho Trưởng phòng — không thể sửa lại");
+      setConfirmOpen(false);
+      reset();
+      onSubmitted();
+    },
+    onError: (err) => {
+      setConfirmOpen(false);
+      messageApi.error(getApiErrorMessage(err, "Không gửi được đăng ký"));
+    },
+  });
+
+  const canSubmit = Boolean(ngay && gioVao && gioRa && lyDo.trim());
+
+  return (
+    <Space direction="vertical" size={18} style={{ width: "100%", maxWidth: 560 }}>
+      <Alert
+        type="info"
+        showIcon
+        message="Đăng ký trước khi đi công tác hoặc làm việc tại nhà"
+        description="Đơn sẽ gửi cho Trưởng phòng duyệt, sau đó HR áp dụng vào bảng công. Không thể sửa sau khi gửi."
+      />
+
+      <div>
+        <Text strong>Loại đăng ký *</Text>
+        <Radio.Group
+          value={loai}
+          onChange={(e) => setLoai(e.target.value)}
+          style={{ display: "block", marginTop: 8 }}
+        >
+          <Space direction="vertical">
+            <Radio value="CONG_TAC_NGOAI">
+              <CarOutlined /> Công tác (đi làm việc ngoài văn phòng)
+            </Radio>
+            <Radio value="DIEU_CHINH_CONG">
+              <HomeOutlined /> Làm việc tại nhà (WFH)
+            </Radio>
+          </Space>
+        </Radio.Group>
+      </div>
+
+      <Row gutter={14}>
+        <Col xs={24} md={12}>
+          <Text strong>Ngày *</Text>
+          <DatePicker
+            aria-label="Ngày đăng ký"
+            style={{ width: "100%", marginTop: 6 }}
+            format="DD/MM/YYYY"
+            value={ngay}
+            onChange={setNgay}
+          />
+        </Col>
+        <Col xs={24} md={12}>
+          <Text strong>Áp dụng</Text>
+          <Radio.Group
+            style={{ display: "block", marginTop: 6 }}
+            value={caNgay}
+            onChange={(e) => setCaNgay(e.target.value)}
+            options={[
+              { label: "Cả ngày", value: true },
+              { label: "Nửa ngày", value: false },
+            ]}
+            optionType="button"
+          />
+        </Col>
+        <Col xs={24} md={12}>
+          <Text strong>Giờ bắt đầu *</Text>
+          <TimePicker style={{ width: "100%", marginTop: 6 }} format="HH:mm" value={gioVao} onChange={setGioVao} />
+        </Col>
+        <Col xs={24} md={12}>
+          <Text strong>Giờ kết thúc *</Text>
+          <TimePicker style={{ width: "100%", marginTop: 6 }} format="HH:mm" value={gioRa} onChange={setGioRa} />
+        </Col>
+        <Col span={24}>
+          <Text strong>Lý do *</Text>
+          <Input.TextArea
+            aria-label="Lý do đăng ký"
+            rows={4}
+            style={{ marginTop: 6 }}
+            value={lyDo}
+            onChange={(e) => setLyDo(e.target.value)}
+            placeholder={loai === "CONG_TAC_NGOAI" ? "VD: Công tác tại chi nhánh khách hàng theo phân công" : "VD: Làm việc tại nhà theo phê duyệt trước của quản lý"}
+          />
+        </Col>
+      </Row>
+
+      <Row justify="end">
+        <Button type="primary" disabled={!canSubmit} onClick={() => setConfirmOpen(true)}>
+          Gửi đăng ký
+        </Button>
+      </Row>
+
+      <ConfirmationDialog
+        open={confirmOpen}
+        setOpen={setConfirmOpen}
+        isDark={isDark}
+        title={loai === "CONG_TAC_NGOAI" ? "Xác nhận đăng ký công tác" : "Xác nhận đăng ký làm việc tại nhà"}
         message="Sau khi gửi, bạn sẽ không thể sửa lại đơn này. Trưởng phòng sẽ xem xét và duyệt/từ chối."
         confirmText="Gửi"
         loading={submitMutation.isPending}

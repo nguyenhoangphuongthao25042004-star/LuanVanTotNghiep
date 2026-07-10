@@ -381,6 +381,7 @@ const getLichSuDieuChinhCong = (filters: any = {}) =>
     where: {
       ...(filters.id_ngay_cong ? { id_ngay_cong: String(filters.id_ngay_cong) } : {}),
       ...(filters.cccd_nv ? { cccd_nv: String(filters.cccd_nv) } : {}),
+      ...(filters.id_ky_cong ? { ngay_cong: { id_ky_cong: String(filters.id_ky_cong) } } : {}),
     },
     include: {
       ngay_cong: true,
