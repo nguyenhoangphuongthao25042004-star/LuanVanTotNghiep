@@ -57,6 +57,22 @@ export interface TieuChiOption {
   ten_tieu_chi: string;
 }
 
+export interface TieuChiResponse {
+  id: string;
+  ten_tieu_chi: string;
+  mo_ta?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface CreateTieuChiDto {
+  id: string;
+  ten_tieu_chi: string;
+  mo_ta?: string;
+}
+
+export type UpdateTieuChiDto = Pick<CreateTieuChiDto, "ten_tieu_chi" | "mo_ta">;
+
 export interface ChiTietKhung {
   id: string;
   id_tieu_chi: string;

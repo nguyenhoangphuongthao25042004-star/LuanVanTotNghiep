@@ -28,8 +28,11 @@ const resolveFeedback = (id: string, payload: any) => API.post(`/p3/phan-hoi/${i
 
 const getHistory = (cccd: string) => API.get(`/p3/lich-su/${cccd}`);
 const getMonthlyReport = (params?: any) => API.get("/p3/bao-cao-cuoi-thang", { params });
+const listNhomChucDanh = () => API.get("/p3/nhom-chuc-danh");
+const createNhomChucDanh = (payload: any) => API.post("/p3/nhom-chuc-danh", payload);
 const updateNhomChucDanhP3 = (id: string, payload: any) =>
-  API.put(`/p3/nhom-chuc-danh/${id}/luong-p3`, payload);
+  API.put(`/p3/nhom-chuc-danh/${id}`, payload);
+const deleteNhomChucDanh = (id: string) => API.delete(`/p3/nhom-chuc-danh/${id}`);
 
 export const P3API = {
   listHeSo,
@@ -57,5 +60,8 @@ export const P3API = {
   resolveFeedback,
   getHistory,
   getMonthlyReport,
+  listNhomChucDanh,
+  createNhomChucDanh,
   updateNhomChucDanhP3,
+  deleteNhomChucDanh,
 };

@@ -271,7 +271,34 @@ const getBaoCaoCuoiThang = async (req: AuthRequest, res: Response) => {
 const updateNhomChucDanhP3 = async (req: Request<{ id: string }>, res: Response) => {
   try {
     const data = await p3Service.updateNhomChucDanhP3(req.params.id, req.body);
-    return res.status(200).json({ success: true, message: "Cap nhat luong P3 toi da thanh cong", data });
+    return res.status(200).json({ success: true, message: "Cap nhat nhom chuc danh thanh cong", data });
+  } catch (error: any) {
+    return handleError(res, error);
+  }
+};
+
+const getAllNhomChucDanhP3 = async (req: Request, res: Response) => {
+  try {
+    const data = await p3Service.getAllNhomChucDanhP3();
+    return res.status(200).json({ success: true, data });
+  } catch (error: any) {
+    return handleError(res, error);
+  }
+};
+
+const createNhomChucDanhP3 = async (req: Request, res: Response) => {
+  try {
+    const data = await p3Service.createNhomChucDanhP3(req.body);
+    return res.status(201).json({ success: true, message: "Tao nhom chuc danh thanh cong", data });
+  } catch (error: any) {
+    return handleError(res, error);
+  }
+};
+
+const deleteNhomChucDanhP3 = async (req: Request<{ id: string }>, res: Response) => {
+  try {
+    await p3Service.deleteNhomChucDanhP3(req.params.id);
+    return res.status(200).json({ success: true, message: "Xoa nhom chuc danh thanh cong" });
   } catch (error: any) {
     return handleError(res, error);
   }
@@ -304,4 +331,7 @@ export const p3Controller = {
   getLichSuNhanVien,
   getBaoCaoCuoiThang,
   updateNhomChucDanhP3,
+  getAllNhomChucDanhP3,
+  createNhomChucDanhP3,
+  deleteNhomChucDanhP3,
 };

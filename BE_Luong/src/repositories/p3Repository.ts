@@ -229,6 +229,30 @@ const getNhomChucDanhById = async (id: string) => {
   });
 };
 
+const getAllNhomChucDanh = async () => {
+  return prisma.nhom_chuc_danh.findMany({
+    orderBy: { id_nhom_chuc_danh: "asc" },
+    include: { chuc_vu: { orderBy: { id_chuc_vu: "asc" } } },
+  });
+};
+
+const getNhomChucDanhByName = async (ten_nhom: string, excludeId?: string) => {
+  return prisma.nhom_chuc_danh.findFirst({
+    where: { ten_nhom, ...(excludeId ? { id_nhom_chuc_danh: { not: excludeId } } : {}) },
+  });
+};
+
+const createNhomChucDanh = async (data: any) => {
+  return prisma.nhom_chuc_danh.create({
+    data,
+    include: { chuc_vu: { orderBy: { id_chuc_vu: "asc" } } },
+  });
+};
+
+const deleteNhomChucDanh = async (id: string) => {
+  return prisma.nhom_chuc_danh.delete({ where: { id_nhom_chuc_danh: id } });
+};
+
 export const p3Repository = {
   getAllHeSo,
   getHeSoById,
@@ -259,4 +283,8 @@ export const p3Repository = {
   updatePhanHoiKpi,
   updateNhomChucDanhP3,
   getNhomChucDanhById,
+  getAllNhomChucDanh,
+  getNhomChucDanhByName,
+  createNhomChucDanh,
+  deleteNhomChucDanh,
 };

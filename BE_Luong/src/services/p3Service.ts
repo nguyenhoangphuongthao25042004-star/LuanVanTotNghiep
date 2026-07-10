@@ -569,13 +569,51 @@ const getBaoCaoCuoiThang = async (filters: any = {}, user: any = {}) => {
 };
 
 const updateNhomChucDanhP3 = async (id: string, body: any) => {
-  p3Validation.validateLuongP3(body);
   const exists = await p3Repository.getNhomChucDanhById(id);
   if (!exists) throw new Error("NHOM_CHUC_DANH_NOT_FOUND");
-  const data = await p3Repository.updateNhomChucDanhP3(id, {
-    luong_p3_toi_da: Number(body.luong_p3_toi_da),
+
+  const data: any = {};
+  if (body.luong_p3_toi_da !== undefined) {
+    p3Validation.validateLuongP3(body);
+    data.luong_p3_toi_da = Number(body.luong_p3_toi_da);
+  }
+  if (body.ten_nhom !== undefined) {
+    if (!body.ten_nhom) throw new Error("Ten nhom chuc danh khong duoc de trong");
+    const nameExists = await p3Repository.getNhomChucDanhByName(body.ten_nhom, id);
+    if (nameExists) throw new Error("DUPLICATE_NAME");
+    data.ten_nhom = body.ten_nhom;
+  }
+  if (body.mo_ta !== undefined) data.mo_ta = body.mo_ta;
+
+  const updated = await p3Repository.updateNhomChucDanhP3(id, data);
+  return p3Mapper.toNhomChucDanhP3Response(updated);
+};
+
+const getAllNhomChucDanhP3 = async () => {
+  const data = await p3Repository.getAllNhomChucDanh();
+  return data.map(p3Mapper.toNhomChucDanhP3Response);
+};
+
+const createNhomChucDanhP3 = async (body: any) => {
+  p3Validation.validateNhomChucDanh(body, true);
+  const exists = await p3Repository.getNhomChucDanhById(body.id);
+  if (exists) throw new Error("DUPLICATE_ID");
+  const nameExists = await p3Repository.getNhomChucDanhByName(body.ten_nhom);
+  if (nameExists) throw new Error("DUPLICATE_NAME");
+  const data = await p3Repository.createNhomChucDanh({
+    id_nhom_chuc_danh: body.id,
+    ten_nhom: body.ten_nhom,
+    luong_p3_toi_da: Number(body.luong_p3_toi_da || 0),
+    mo_ta: body.mo_ta,
   });
   return p3Mapper.toNhomChucDanhP3Response(data);
+};
+
+const deleteNhomChucDanhP3 = async (id: string) => {
+  const exists = await p3Repository.getNhomChucDanhById(id);
+  if (!exists) throw new Error("NHOM_CHUC_DANH_NOT_FOUND");
+  if ((exists.chuc_vu || []).length > 0) throw new Error("NOT_DELETE");
+  return p3Repository.deleteNhomChucDanh(id);
 };
 
 export const p3Service = {
@@ -606,4 +644,7 @@ export const p3Service = {
   getLichSuNhanVien,
   getBaoCaoCuoiThang,
   updateNhomChucDanhP3,
+  getAllNhomChucDanhP3,
+  createNhomChucDanhP3,
+  deleteNhomChucDanhP3,
 };

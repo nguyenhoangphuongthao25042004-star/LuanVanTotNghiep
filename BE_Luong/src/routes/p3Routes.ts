@@ -46,6 +46,10 @@ const p3Routes = (app: Express) => {
 
   router.get("/lich-su/:cccd_nv", verifyToken, authorizeRole(...resultRoles), p3Controller.getLichSuNhanVien);
   router.get("/bao-cao-cuoi-thang", verifyToken, authorizeRole(...hrRoles, ...directorRoles), p3Controller.getBaoCaoCuoiThang);
+  router.get("/nhom-chuc-danh", verifyToken, authorizeRole("admin", "hr"), p3Controller.getAllNhomChucDanhP3);
+  router.post("/nhom-chuc-danh", verifyToken, authorizeRole("admin"), p3Controller.createNhomChucDanhP3);
+  router.put("/nhom-chuc-danh/:id", verifyToken, authorizeRole("admin"), p3Controller.updateNhomChucDanhP3);
+  router.delete("/nhom-chuc-danh/:id", verifyToken, authorizeRole("admin"), p3Controller.deleteNhomChucDanhP3);
   router.put("/nhom-chuc-danh/:id/luong-p3", verifyToken, authorizeRole("admin"), p3Controller.updateNhomChucDanhP3);
 
   app.use("/api/p3", router);

@@ -63,7 +63,10 @@ import PeriodDetailPage from "../pages/hr/evaluation/PeriodDetailPage";
 import PeriodWizardPage from "../pages/hr/evaluation/PeriodWizardPage";
 import FormListPage from "../pages/hr/evaluation/FormListPage";
 import FormDetailPage from "../pages/hr/evaluation/FormDetailPage";
+import FeedbackListPage from "../pages/hr/evaluation/FeedbackListPage";
+import FeedbackDetailPage from "../pages/hr/evaluation/FeedbackDetailPage";
 import FrameworkListPage from "../pages/admin/evaluation/FrameworkListPage";
+import CriteriaListPage from "../pages/admin/evaluation/CriteriaListPage";
 
 
 export default function AppRoutes() {
@@ -128,6 +131,8 @@ export default function AppRoutes() {
             <Route path="evaluation/periods/:id" element={<PeriodDetailPage />} />
             <Route path="evaluation/forms" element={<FormListPage />} />
             <Route path="evaluation/forms/:id" element={<FormDetailPage />} />
+            <Route path="evaluation/feedback" element={<FeedbackListPage />} />
+            <Route path="evaluation/feedback/:id" element={<FeedbackDetailPage />} />
         </Route>
 
 
@@ -155,6 +160,7 @@ export default function AppRoutes() {
         {/* Employee Evaluation module (new, approved contract) */}
         <Route path="evaluation/templates/new" element={<TemplateCreatePage />} />
         <Route path="evaluation/frameworks" element={<FrameworkListPage />} />
+        <Route path="evaluation/criteria" element={<CriteriaListPage />} />
        </Route>
 
 
@@ -179,6 +185,8 @@ export default function AppRoutes() {
           {/* Employee Evaluation module (new, approved contract) */}
           <Route path="evaluation/forms" element={<FormListPage />} />
           <Route path="evaluation/forms/:id" element={<FormDetailPage />} />
+          <Route path="evaluation/feedback" element={<FeedbackListPage />} />
+          <Route path="evaluation/feedback/:id" element={<FeedbackDetailPage />} />
         </Route>
 
         <Route
@@ -207,6 +215,8 @@ export default function AppRoutes() {
           {/* Employee Evaluation module (new, approved contract) */}
           <Route path="evaluation/forms" element={<FormListPage />} />
           <Route path="evaluation/forms/:id" element={<FormDetailPage />} />
+          <Route path="evaluation/feedback" element={<FeedbackListPage />} />
+          <Route path="evaluation/feedback/:id" element={<FeedbackDetailPage />} />
         </Route>
 
         <Route
@@ -227,6 +237,8 @@ export default function AppRoutes() {
           {/* Employee Evaluation module (new, approved contract) */}
           <Route path="evaluation/forms" element={<FormListPage />} />
           <Route path="evaluation/forms/:id" element={<FormDetailPage />} />
+          <Route path="evaluation/feedback" element={<FeedbackListPage />} />
+          <Route path="evaluation/feedback/:id" element={<FeedbackDetailPage />} />
         </Route>
       </Route>
     </Routes>

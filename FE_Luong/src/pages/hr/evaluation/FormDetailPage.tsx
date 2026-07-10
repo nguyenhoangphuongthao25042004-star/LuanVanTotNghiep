@@ -9,6 +9,7 @@ import {
   Card,
   Col,
   Empty,
+  Input,
   Result,
   Row,
   Skeleton,
@@ -21,6 +22,7 @@ import { UserOutlined } from "@ant-design/icons";
 import { useTheme } from "../../../context/giaodiencontext";
 import { useAuth } from "../../../context/xacthuccontext";
 import { FormApi } from "../../../services/evaluation/formApi";
+import { FeedbackApi } from "../../../services/evaluation/feedbackApi";
 import { evaluationKeys } from "../../../services/evaluation/queryKeys";
 import EvaluationPageHeader from "../../../components/evaluation/EvaluationPageHeader";
 import StatusBadge from "../../../components/evaluation/StatusBadge";
@@ -28,6 +30,7 @@ import RatingBadge from "../../../components/evaluation/RatingBadge";
 import ScoreSummaryCard from "../../../components/evaluation/ScoreSummaryCard";
 import StatusTimeline from "../../../components/evaluation/StatusTimeline";
 import ConfirmationDialog from "../../../components/evaluation/ConfirmationDialog";
+import FormModalLayout from "../../../components/common/bocucmodalbieumau";
 import EvaluationScoreForm from "../../../components/evaluation/EvaluationScoreForm";
 import { getApiErrorMessage } from "../../../utils/apiError";
 import { getEvaluationBasePath, getEvaluationRoleFlags } from "../../../utils/evaluationPermissions";
@@ -83,6 +86,8 @@ export default function FormDetailPage() {
 
   const [confirmKind, setConfirmKind] = useState<ConfirmKind>(null);
   const [pendingScores, setPendingScores] = useState<EvaluateScoreInput[]>([]);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [feedbackReason, setFeedbackReason] = useState("");
 
   const colors = {
     card: isDark ? "#1e293b" : "#ffffff",
@@ -173,6 +178,16 @@ export default function FormDetailPage() {
     onSettled: () => setConfirmKind(null),
   });
 
+  const feedbackMutation = useMutation({
+    mutationFn: () => FeedbackApi.create({ id_phieu: id!, ly_do: feedbackReason.trim() }),
+    onSuccess: (res) => {
+      messageApi.success(res.data.message || "Đã gửi phản hồi kết quả đánh giá");
+      setFeedbackOpen(false);
+      setFeedbackReason("");
+    },
+    onError: (err) => messageApi.error(getApiErrorMessage(err, "Không gửi được phản hồi")),
+  });
+
   if (formQuery.isError) {
     const status = formQuery.error instanceof AxiosError ? formQuery.error.response?.status : undefined;
     return (
@@ -214,6 +229,7 @@ export default function FormDetailPage() {
   const canCalculate = isPrivileged && status === "WAITING_CALCULATION";
   const canPublish = canCalculate && form.diem_cuoi_cung !== null && form.diem_cuoi_cung !== undefined;
   const canReopen = isPrivileged && status === "PUBLISHED";
+  const canSendFeedback = isOwner && status === "PUBLISHED";
   const calculated = form.diem_cuoi_cung !== null && form.diem_cuoi_cung !== undefined;
 
   return (
@@ -248,6 +264,7 @@ export default function FormDetailPage() {
                 </Button>
               )}
               {canReopen && <Button onClick={() => setConfirmKind("reopen")}>Mở lại</Button>}
+              {canSendFeedback && <Button onClick={() => setFeedbackOpen(true)}>Gửi phản hồi</Button>}
             </Space>
           }
         />
@@ -354,6 +371,35 @@ export default function FormDetailPage() {
         loading={reopenMutation.isPending}
         onConfirm={() => reopenMutation.mutate()}
       />
+
+      <FormModalLayout
+        open={feedbackOpen}
+        setOpen={(v) => {
+          setFeedbackOpen(v);
+          if (!v) setFeedbackReason("");
+        }}
+        isDark={isDark}
+        title="Gửi phản hồi kết quả đánh giá"
+        subtitle="Nêu rõ lý do bạn không đồng ý với kết quả đã công bố. HR sẽ xem xét và phản hồi."
+        width={520}
+        loading={feedbackMutation.isPending}
+        submitText="Gửi phản hồi"
+        onSubmit={() => {
+          if (!feedbackReason.trim()) {
+            messageApi.error("Nhập lý do phản hồi");
+            return;
+          }
+          feedbackMutation.mutate();
+        }}
+      >
+        <Input.TextArea
+          rows={5}
+          value={feedbackReason}
+          onChange={(e) => setFeedbackReason(e.target.value)}
+          placeholder="VD: Tôi cho rằng điểm tiêu chí X chưa phản ánh đúng kết quả công việc vì..."
+          maxLength={1000}
+        />
+      </FormModalLayout>
     </div>
   );
 }

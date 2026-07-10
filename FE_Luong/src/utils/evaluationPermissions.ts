@@ -37,5 +37,6 @@ export function getEvaluationRoleFlags(
 export function getEvaluationBasePath(roleKey: string) {
   if (roleKey === "manager") return "/dashboard/manager";
   if (roleKey === "emp") return "/dashboard/emp";
+  if (roleKey === "board") return "/dashboard/board";
   return "/dashboard/hr";
 }

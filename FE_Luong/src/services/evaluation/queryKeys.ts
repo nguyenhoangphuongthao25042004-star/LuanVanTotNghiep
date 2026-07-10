@@ -7,7 +7,7 @@ export const evaluationKeys = {
   form: (id: string) => ["evaluation", "forms", id] as const,
   feedbacks: <T extends object>(filters?: T) => ["evaluation", "feedback", filters ?? {}] as const,
   feedback: (id: string) => ["evaluation", "feedback", id] as const,
-  criteria: ["evaluation", "criteria-catalog"] as const,
+  criteriaCatalog: ["evaluation", "tieu-chi-nang-luc"] as const,
   frameworks: <T extends object>(filters?: T) => ["evaluation", "frameworks", filters ?? {}] as const,
   framework: (id: string) => ["evaluation", "frameworks", id] as const,
 };

@@ -37,6 +37,7 @@ const ModalCVu = (props: ModalCVuProps) => {
         id_chuc_vu: selectedRole.id_chuc_vu,
         ten_chuc_vu: selectedRole.ten_chuc_vu,
         trang_thai: selectedRole.trang_thai === "hoat_dong",
+        luong_p2_toi_da: Number(selectedRole.luong_p2_toi_da) || 0,
       });
     }
   }, [form, selectedRole]);
@@ -235,8 +236,7 @@ const ModalCVu = (props: ModalCVuProps) => {
                 Mức P2 tối đa
               </Title>
               <Text style={{ color: subText }}>
-                Trần lương P2 (đánh giá năng lực) áp dụng cho chức vụ này. API danh sách chức vụ
-                hiện chưa trả lại giá trị hiện tại (Backend Gap) — nhập số mới để cập nhật.
+                Trần lương P2 (đánh giá năng lực) áp dụng cho chức vụ này.
               </Text>
             </div>
             <Form.Item label="Mức P2 tối đa (VND)" name="luong_p2_toi_da">

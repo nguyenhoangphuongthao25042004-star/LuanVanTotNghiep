@@ -6,7 +6,7 @@ import { SolutionOutlined } from "@ant-design/icons";
 import { useTheme } from "../../../context/giaodiencontext";
 import { TemplateApi } from "../../../services/evaluation/templateApi";
 import { evaluationKeys } from "../../../services/evaluation/queryKeys";
-import { getKnownCriteriaOptions } from "../../../services/evaluation/criteriaCatalog";
+import { TieuChiApi } from "../../../services/evaluation/tieuChiApi";
 import EvaluationPageHeader from "../../../components/evaluation/EvaluationPageHeader";
 import CriteriaWeightEditor from "../../../components/evaluation/CriteriaWeightEditor";
 import { getApiErrorMessage } from "../../../utils/apiError";
@@ -43,8 +43,8 @@ export default function TemplateCreatePage() {
   });
 
   const { data: criteriaOptions } = useQuery({
-    queryKey: evaluationKeys.criteria,
-    queryFn: getKnownCriteriaOptions,
+    queryKey: evaluationKeys.criteriaCatalog,
+    queryFn: async () => (await TieuChiApi.list()).data.data,
     staleTime: 5 * 60 * 1000,
   });
   const hasCriteriaOptions = (criteriaOptions || []).length > 0;
@@ -97,20 +97,13 @@ export default function TemplateCreatePage() {
           style={{ borderRadius: 20, border: `1px solid ${colors.border}`, background: colors.card }}
         >
           <form onSubmit={handleSubmit(onSubmit)}>
-            <Alert
-              type="info"
-              showIcon
-              style={{ marginBottom: 20 }}
-              message="Danh sách tiêu chí lấy từ dữ liệu đã dùng trước đó"
-              description="Backend chưa có API danh mục tiêu chí (Backend Gap) nên các lựa chọn dưới đây chỉ gồm tiêu chí đã từng xuất hiện trong Mẫu đánh giá hoặc Khung năng lực hiện có."
-            />
             {!hasCriteriaOptions && (
               <Alert
                 type="warning"
                 showIcon
                 style={{ marginBottom: 20 }}
                 message="Chưa có tiêu chí nào để chọn"
-                description="Hệ thống chưa có Mẫu đánh giá hoặc Khung năng lực nào để lấy danh sách tiêu chí. Vui lòng bổ sung tiêu chí qua dữ liệu hệ thống trước."
+                description="Vào Cấu hình đánh giá (P2) → Danh mục tiêu chí để tạo tiêu chí trước."
               />
             )}
             <Row gutter={14}>

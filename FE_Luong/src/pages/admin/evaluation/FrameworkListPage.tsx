@@ -1,14 +1,14 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Controller, useForm } from "react-hook-form";
-import { Alert, Button, Card, Col, Row, Select, Space, Table, Typography, message } from "antd";
+import { Alert, Button, Card, Col, Row, Select, Space, Table, Tag, Typography, message } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import { ApartmentOutlined, PlusOutlined } from "@ant-design/icons";
+import { ApartmentOutlined, EditOutlined, PlusOutlined, StopOutlined, PlayCircleOutlined } from "@ant-design/icons";
 import { useTheme } from "../../../context/giaodiencontext";
 import { GetDataPBan } from "../../../services/apiPBan.service";
 import { GetData_CVu } from "../../../services/api.CVu";
 import { KhungApi } from "../../../services/evaluation/khungApi";
-import { getKnownCriteriaOptions } from "../../../services/evaluation/criteriaCatalog";
+import { TieuChiApi } from "../../../services/evaluation/tieuChiApi";
 import { evaluationKeys } from "../../../services/evaluation/queryKeys";
 import PageHeader from "../../../components/common/PageHeader";
 import EmptyState from "../../../components/common/EmptyState";
@@ -33,6 +33,7 @@ export default function FrameworkListPage() {
   const queryClient = useQueryClient();
   const [messageApi, contextHolder] = message.useMessage();
   const [modalOpen, setModalOpen] = useState(false);
+  const [editTarget, setEditTarget] = useState<KhungResponse | null>(null);
 
   const colors = {
     card: isDark ? "#1e293b" : "#ffffff",
@@ -46,6 +47,15 @@ export default function FrameworkListPage() {
     formState: { errors },
   } = useForm<CreateKhungDto>({
     defaultValues: { id_pb: "", id_chuc_vu: "", tieu_chi: [{ id_tieu_chi: "", trong_so: 0 }] },
+  });
+
+  const {
+    control: editControl,
+    handleSubmit: handleEditSubmit,
+    reset: resetEdit,
+    formState: { errors: editErrors },
+  } = useForm<Pick<CreateKhungDto, "tieu_chi">>({
+    defaultValues: { tieu_chi: [{ id_tieu_chi: "", trong_so: 0 }] },
   });
 
   const frameworksQuery = useQuery({
@@ -67,8 +77,8 @@ export default function FrameworkListPage() {
   });
 
   const criteriaQuery = useQuery({
-    queryKey: evaluationKeys.criteria,
-    queryFn: getKnownCriteriaOptions,
+    queryKey: evaluationKeys.criteriaCatalog,
+    queryFn: async () => (await TieuChiApi.list()).data.data,
     staleTime: 5 * 60 * 1000,
   });
   const hasCriteriaOptions = (criteriaQuery.data || []).length > 0;
@@ -84,18 +94,52 @@ export default function FrameworkListPage() {
     onError: (err) => messageApi.error(getApiErrorMessage(err, "Không tạo được khung năng lực")),
   });
 
-  const onSubmit = (values: CreateKhungDto) => {
-    const totalWeight = values.tieu_chi.reduce((sum, item) => sum + Number(item.trong_so || 0), 0);
+  const updateMutation = useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: Partial<CreateKhungDto> & { trang_thai?: string } }) =>
+      KhungApi.update(id, payload),
+    onSuccess: (res) => {
+      messageApi.success(res.data.message || "Cập nhật khung năng lực thành công");
+      queryClient.invalidateQueries({ queryKey: ["evaluation", "frameworks"] });
+      setEditTarget(null);
+    },
+    onError: (err) => messageApi.error(getApiErrorMessage(err, "Không cập nhật được khung năng lực")),
+  });
+
+  const validateWeights = (tieu_chi: CreateKhungDto["tieu_chi"]) => {
+    const totalWeight = tieu_chi.reduce((sum, item) => sum + Number(item.trong_so || 0), 0);
     if (Math.abs(totalWeight - 100) > 0.001) {
       messageApi.error("Tổng trọng số tiêu chí phải bằng 100");
-      return;
+      return false;
     }
-    const ids = values.tieu_chi.map((item) => item.id_tieu_chi);
+    const ids = tieu_chi.map((item) => item.id_tieu_chi);
     if (new Set(ids).size !== ids.length) {
       messageApi.error("Một tiêu chí chỉ được cấu hình một lần trong khung");
-      return;
+      return false;
     }
+    return true;
+  };
+
+  const onSubmit = (values: CreateKhungDto) => {
+    if (!validateWeights(values.tieu_chi)) return;
     createMutation.mutate(values);
+  };
+
+  const openEdit = (record: KhungResponse) => {
+    resetEdit({
+      tieu_chi: (record.chi_tiet || []).map((item) => ({ id_tieu_chi: item.id_tieu_chi, trong_so: Number(item.trong_so) })),
+    });
+    setEditTarget(record);
+  };
+
+  const onEditSubmit = (values: Pick<CreateKhungDto, "tieu_chi">) => {
+    if (!editTarget) return;
+    if (!validateWeights(values.tieu_chi)) return;
+    updateMutation.mutate({ id: editTarget.id, payload: { tieu_chi: values.tieu_chi } });
+  };
+
+  const toggleStatus = (record: KhungResponse) => {
+    const next = record.trang_thai === "HOAT_DONG" ? "NGUNG_HOAT_DONG" : "HOAT_DONG";
+    updateMutation.mutate({ id: record.id, payload: { trang_thai: next } });
   };
 
   const deptMap = useMemo(
@@ -115,7 +159,28 @@ export default function FrameworkListPage() {
       title: "Trọng số",
       render: (_, r) => `${(r.chi_tiet || []).reduce((s, i) => s + Number(i.trong_so || 0), 0)}%`,
     },
-    { title: "Trạng thái", dataIndex: "trang_thai" },
+    {
+      title: "Trạng thái",
+      dataIndex: "trang_thai",
+      render: (v: string) => <Tag color={v === "HOAT_DONG" ? "green" : "default"}>{v === "HOAT_DONG" ? "Hoạt động" : "Ngừng dùng"}</Tag>,
+    },
+    {
+      title: "",
+      width: 130,
+      render: (_, record) => (
+        <Space>
+          <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(record)} />
+          <Button
+            size="small"
+            icon={record.trang_thai === "HOAT_DONG" ? <StopOutlined /> : <PlayCircleOutlined />}
+            onClick={() => toggleStatus(record)}
+            loading={updateMutation.isPending}
+          >
+            {record.trang_thai === "HOAT_DONG" ? "Ngừng dùng" : "Kích hoạt"}
+          </Button>
+        </Space>
+      ),
+    },
   ];
 
   return (
@@ -132,13 +197,6 @@ export default function FrameworkListPage() {
               Tạo khung năng lực
             </Button>
           }
-        />
-
-        <Alert
-          type="info"
-          showIcon
-          message="Danh sách tiêu chí lấy từ dữ liệu đã dùng trước đó"
-          description="Backend chưa có API danh mục tiêu chí (Backend Gap) nên các lựa chọn khi tạo khung chỉ gồm tiêu chí đã từng xuất hiện trong Mẫu đánh giá hoặc Khung năng lực hiện có."
         />
 
         <Card style={{ borderRadius: 20, border: `1px solid ${colors.border}`, background: colors.card }}>
@@ -179,7 +237,7 @@ export default function FrameworkListPage() {
             showIcon
             style={{ marginBottom: 16 }}
             message="Chưa có tiêu chí nào để chọn"
-            description="Hãy tạo ít nhất 1 Mẫu đánh giá có tiêu chí trước, hoặc bổ sung tiêu chí qua dữ liệu hệ thống."
+            description="Vào Cấu hình đánh giá (P2) → Danh mục tiêu chí để tạo tiêu chí trước."
           />
         )}
         <Row gutter={14}>
@@ -243,6 +301,24 @@ export default function FrameworkListPage() {
             <CriteriaWeightEditor control={control} errors={errors} options={criteriaQuery.data || []} />
           </Col>
         </Row>
+      </FormModalLayout>
+
+      <FormModalLayout
+        open={Boolean(editTarget)}
+        setOpen={(v) => !v && setEditTarget(null)}
+        isDark={isDark}
+        title="Sửa khung năng lực"
+        subtitle={
+          editTarget
+            ? `${editTarget.ten_pb || deptMap.get(editTarget.id_pb) || editTarget.id_pb} · ${editTarget.ten_chuc_vu || posMap.get(editTarget.id_chuc_vu) || editTarget.id_chuc_vu}`
+            : undefined
+        }
+        width={820}
+        loading={updateMutation.isPending}
+        submitText="Lưu thay đổi"
+        onSubmit={handleEditSubmit(onEditSubmit)}
+      >
+        <CriteriaWeightEditor control={editControl} errors={editErrors} options={criteriaQuery.data || []} />
       </FormModalLayout>
     </div>
   );

@@ -46,6 +46,7 @@ export const MenuConfig: Record<string, any[]> = {
         { text: "Kỳ đánh giá", path: "/dashboard/hr/evaluation/periods" },
         { text: "Mẫu đánh giá", path: "/dashboard/hr/evaluation/templates" },
         { text: "Phiếu đánh giá", path: "/dashboard/hr/evaluation/forms" },
+        { text: "Phản hồi kết quả", path: "/dashboard/hr/evaluation/feedback" },
       ],
     },
     {
@@ -99,7 +100,10 @@ export const MenuConfig: Record<string, any[]> = {
     {
       text: "Đánh giá của tôi (P2)",
       icon: AutoGraphIcon,
-      children: [{ text: "Phiếu đánh giá", path: "/dashboard/emp/evaluation/forms" }],
+      children: [
+        { text: "Phiếu đánh giá", path: "/dashboard/emp/evaluation/forms" },
+        { text: "Phản hồi kết quả", path: "/dashboard/emp/evaluation/feedback" },
+      ],
     },
     {
       text: "KPI của tôi (P3)",
@@ -146,7 +150,10 @@ export const MenuConfig: Record<string, any[]> = {
     {
       text: "Duyệt đánh giá (P2)",
       icon: AutoGraphIcon,
-      children: [{ text: "Phiếu đánh giá cần chấm", path: "/dashboard/manager/evaluation/forms" }],
+      children: [
+        { text: "Phiếu đánh giá cần chấm", path: "/dashboard/manager/evaluation/forms" },
+        { text: "Phản hồi kết quả", path: "/dashboard/manager/evaluation/feedback" },
+      ],
     },
     {
       text: "Quản lý KPI (P3)",
@@ -172,7 +179,10 @@ export const MenuConfig: Record<string, any[]> = {
     {
       text: "Duyệt đánh giá (P2)",
       icon: AutoGraphIcon,
-      path: "/dashboard/board/p2-approvals",
+      children: [
+        { text: "Phiếu đánh giá", path: "/dashboard/board/p2-approvals" },
+        { text: "Phản hồi kết quả", path: "/dashboard/board/evaluation/feedback" },
+      ],
     },
     {
       text: "Duyệt KPI (P3)",
@@ -215,6 +225,7 @@ export const MenuConfig: Record<string, any[]> = {
       text: "Cấu hình đánh giá (P2)",
       icon: AutoGraphIcon,
       children: [
+        { text: "Danh mục tiêu chí", path: "/dashboard/admin/evaluation/criteria" },
         { text: "Khung năng lực", path: "/dashboard/admin/evaluation/frameworks" },
         { text: "Mẫu đánh giá", path: "/dashboard/hr/evaluation/templates" },
         { text: "Tạo mẫu đánh giá", path: "/dashboard/admin/evaluation/templates/new" },

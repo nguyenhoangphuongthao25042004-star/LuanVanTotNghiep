@@ -4,6 +4,9 @@ const mapPosList = (pos: any) => {
     id_chuc_vu: pos.id_chuc_vu,
     ten_chuc_vu: pos.ten_chuc_vu,
     trang_thai: pos.trang_thai,
+    luong_p2_toi_da: pos.luong_p2_toi_da,
+    id_nhom_chuc_danh: pos.id_nhom_chuc_danh ?? null,
+    mo_ta: pos.mo_ta ?? null,
     so_luong_nhan_vien: pos._count?.quyet_dinh_nhan_su || 0,
   };
 };

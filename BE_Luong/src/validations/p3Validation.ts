@@ -153,6 +153,17 @@ const validateLuongP3 = (body: any) => {
   validateNumber("Luong P3 toi da", body.luong_p3_toi_da, 0);
 };
 
+const validateNhomChucDanh = (body: any, requireId = false) => {
+  if (requireId) validateId("Ma nhom chuc danh", body.id, 10);
+  if (isEmpty(body.ten_nhom)) throw new Error("Ten nhom chuc danh khong duoc de trong");
+  if (String(body.ten_nhom).length > 100) {
+    throw new Error("Ten nhom chuc danh khong duoc vuot qua 100 ky tu");
+  }
+  if (body.luong_p3_toi_da !== undefined) {
+    validateNumber("Luong P3 toi da", body.luong_p3_toi_da, 0);
+  }
+};
+
 export const p3Validation = {
   validateId,
   validateCccd,
@@ -164,4 +175,5 @@ export const p3Validation = {
   validateDanhGia,
   validatePhanHoiGiamDoc,
   validateLuongP3,
+  validateNhomChucDanh,
 };
